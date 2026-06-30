@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leveraged PBP Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #0f1117;
+  color: #e2e8f0;
+  min-height: 100vh;
+  padding: 24px;
+}
+h1 { font-size: 20px; font-weight: 600; color: #f8fafc; margin-bottom: 4px; }
+.subtitle { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+
+.layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 20px;
+  max-width: 1180px;
+}
+.panel {
+  background: #1e2230;
+  border: 1px solid #2d3748;
+  border-radius: 12px;
+  padding: 20px;
+}
+.panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  margin-bottom: 14px;
+}
+
+/* Tabs */
+.tab-bar {
+  display: flex;
+  gap: 2px;
+  background: #0f1117;
+  border-radius: 8px;
+  padding: 3px;
+  margin-bottom: 14px;
+}
+.tab-btn {
+  flex: 1;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  color: #64748b;
+  background: transparent;
+  transition: all 0.15s;
+}
+.tab-btn.active { background: #1e2230; color: #e2e8f0; }
+
+/* Benchmark grid */
+.benchmark-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.benchmark-grid::-webkit-scrollbar { width: 4px; }
+.benchmark-grid::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 2px; }
+.creator-btn {
+  background: #0f1117;
+  border: 1px solid #2d3748;
+  border-radius: 8px;
+  padding: 7px 9px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s;
+}
+.creator-btn:hover { border-color: #4a6fa5; }
+.creator-btn.active { border-color: #6366f1; background: #1e1e3f; }
+.creator-btn .cname { font-size: 11px; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.creator-btn .cmeta { font-size: 10px; color: #64748b; margin-top: 1px; }
+.creator-btn .cbadge {
+  display: inline-block; font-size: 9px; font-weight: 600;
+  padding: 1px 5px; border-radius: 4px; margin-top: 3px;
+}
+
+/* Spot list */
+.spot-search {
+  width: 100%;
+  background: #0f1117;
+  border: 1px solid #2d3748;
+  border-radius: 7px;
+  color: #e2e8f0;
+  padding: 7px 10px;
+  font-size: 12px;
+  margin-bottom: 8px;
+  outline: none;
+}
+.spot-search:focus { border-color: #6366f1; }
+.spot-list {
+  max-height: 210px;
+  overflow-y: auto;
+}
+.spot-list::-webkit-scrollbar { width: 4px; }
+.spot-list::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 2px; }
+.spot-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.12s;
+  border: 1px solid transparent;
+}
+.spot-item:hover { background: #252b3b; }
+.spot-item.active { background: #1e1e3f; border-color: #6366f1; }
+.spot-item .sl { flex: 1; min-width: 0; }
+.spot-item .sname { font-size: 12px; font-weight: 600; color: #e2e8f0; }
+.spot-item .sdate { font-size: 10px; color: #64748b; }
+.spot-item .sright { text-align: right; flex-shrink: 0; margin-left: 8px; }
+.spot-item .srate { font-size: 11px; color: #94a3b8; }
+.spot-item .sftbs { font-size: 10px; color: #64748b; }
+
+/* Inputs */
+.input-group { margin-bottom: 13px; }
+label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 5px; font-weight: 500; }
+label span { font-size: 11px; color: #475569; font-weight: 400; }
+input[type="number"] {
+  width: 100%;
+  background: #0f1117;
+  border: 1px solid #2d3748;
+  border-radius: 8px;
+  color: #f1f5f9;
+  padding: 8px 12px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+input[type="number"]:focus { border-color: #6366f1; }
+.divider { border: none; border-top: 1px solid #2d3748; margin: 14px 0; }
+.sat-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.sat-input label { font-size: 11px; }
+
+/* Results */
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.metric-card {
+  background: #0f1117;
+  border: 1px solid #2d3748;
+  border-radius: 10px;
+  padding: 13px;
+  text-align: center;
+}
+.metric-card.hi { border-color: #6366f1; background: #13132a; }
+.metric-label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+.metric-value { font-size: 22px; font-weight: 700; color: #f1f5f9; line-height: 1; }
+.metric-value.good { color: #34d399; }
+.metric-value.warn { color: #fbbf24; }
+.metric-value.bad  { color: #f87171; }
+.metric-sub { font-size: 10px; color: #475569; margin-top: 3px; }
+
+.verdict {
+  border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;
+  font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 9px;
+}
+.verdict.green  { background: #052e16; border: 1px solid #16a34a; color: #86efac; }
+.verdict.yellow { background: #1c1a00; border: 1px solid #ca8a04; color: #fde047; }
+.verdict.red    { background: #1c0505; border: 1px solid #dc2626; color: #fca5a5; }
+
+/* Sensitivity chart */
+.sens-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.target-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.target-row input[type="number"] {
+  width: 70px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.chart-wrap { position: relative; height: 190px; }
+.chart-wrap-sm { position: relative; height: 160px; }
+
+/* Breakeven callout */
+.breakeven-bar {
+  background: #0f1117;
+  border: 1px solid #2d3748;
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  gap: 24px;
+  font-size: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.be-item { display: flex; flex-direction: column; gap: 2px; }
+.be-label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+.be-val { font-size: 14px; font-weight: 600; color: #e2e8f0; }
+
+/* Benchmark table */
+.comp-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.comp-table th { text-align: left; padding: 5px 7px; color: #64748b; font-weight: 500; border-bottom: 1px solid #2d3748; }
+.comp-table td { padding: 5px 7px; border-bottom: 1px solid #1e2230; color: #cbd5e1; }
+.comp-table tr:hover td { background: #1e2230; }
+.pill { display: inline-block; padding: 1px 6px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+.pill.green  { background: #052e16; color: #34d399; }
+.pill.yellow { background: #1c1a00; color: #fde047; }
+.pill.red    { background: #1c0505; color: #f87171; }
+
+.right-col { display: flex; flex-direction: column; gap: 16px; }
+.section-title {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.08em; color: #64748b; margin-bottom: 12px;
+}
+.proj-btn {
+  background: #2d3748; border: 1px solid #4a5568; color: #94a3b8;
+  border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0;
+}
+.proj-btn:hover { background: #374151; color: #e2e8f0; }
+.expand-btn {
+  background: none; border: none; color: #475569; cursor: pointer;
+  font-size: 14px; padding: 0 2px; line-height: 1; flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.expand-btn.open { transform: rotate(180deg); color: #94a3b8; }
+.spot-detail {
+  display: none; background: #0a0d14; border-top: 1px solid #2d3748;
+  padding: 8px 12px; gap: 14px; flex-wrap: wrap; font-size: 11px;
+}
+.spot-detail.open { display: flex; }
+.sd-item { display: flex; flex-direction: column; gap: 2px; min-width: 48px; }
+.sd-label { font-size: 9px; color: #64748b; text-transform: uppercase; letter-spacing:0.05em; }
+.sd-val { font-size: 12px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1>Leveraged PBP Calculator</h1>
+<p class="subtitle">Whatnot + Leveraged · 319 spots · FTB accrual curve from Updated L180D model</p>
+
+<div class="layout">
+  <!-- LEFT PANEL -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+
+    <div class="panel">
+      <div class="panel-title">Load from Data</div>
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchTab('avg',this)">Creator Averages</button>
+        <button class="tab-btn" onclick="switchTab('spots',this)">Historical Spots</button>
+      </div>
+
+      <!-- Creator averages -->
+      <div id="tabAvg">
+        <div class="benchmark-grid" id="benchmarkGrid"></div>
+      </div>
+
+      <!-- Historical spots -->
+      <div id="tabSpots" style="display:none">
+        <input type="text" class="spot-search" placeholder="Search creator…" id="spotSearch" oninput="filterSpots()">
+        <div class="spot-list" id="spotList"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Deal Inputs</div>
+      <div class="input-group">
+        <label>Net Rate <span>(what creator receives)</span></label>
+        <input type="number" id="rate" value="25000" min="0" step="500">
+      </div>
+      <div class="input-group">
+        <label>Views <span>(for CPM · renewal projection)</span></label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="number" id="views" value="0" min="0" step="1000" style="flex:1">
+          <button class="proj-btn" onclick="projectFromViews()" title="Recalculate FTBs based on historical FTB/view rate for this creator">↻ Project FTBs</button>
+        </div>
+      </div>
+      <div id="cpmDisplay" style="font-size:11px;color:#64748b;margin-top:-6px;margin-bottom:10px;display:none">
+        CPM: <span id="cpmCalc" style="color:#94a3b8;font-weight:600"></span>
+      </div>
+      <div class="input-group">
+        <label>Proj. D180 FTBs <span>(projected buyers at 180 days)</span></label>
+        <input type="number" id="ftbs" value="600" min="0" step="10">
+      </div>
+      <div class="input-group">
+        <label>Stabilized LTV <span>($ per FTB)</span></label>
+        <input type="number" id="ltv" value="55" min="1" step="1">
+      </div>
+      <!-- Commission panel — always visible -->
+      <div id="commissionPanel" style="margin-bottom:4px">
+        <div class="input-group" style="margin-bottom:8px">
+          <label>Commission % <span>(agency fee)</span></label>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="number" id="commPctInput" value="" min="0" max="100" step="0.5" placeholder="e.g. 15" style="flex:1" oninput="recalc()">
+            <span style="color:#64748b;font-size:13px">%</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <div style="flex:1;background:#0a0d14;border:1px solid #2d3748;border-radius:8px;padding:10px 14px">
+            <div class="be-label" style="margin-bottom:4px">Net to Creator</div>
+            <div class="be-val" id="commNet" style="color:#34d399;font-size:18px">—</div>
+          </div>
+          <div style="flex:1;background:#0a0d14;border:1px solid #2d3748;border-radius:8px;padding:10px 14px">
+            <div class="be-label" style="margin-bottom:4px">Commission</div>
+            <div class="be-val" id="commFee" style="color:#fbbf24;font-size:18px">—</div>
+          </div>
+        </div>
+        <div style="background:#0a0d14;border:1px solid #2d3748;border-radius:8px;padding:8px 14px;margin-top:6px;display:flex;justify-content:space-between;align-items:center">
+          <div class="be-label">Gross Rate</div>
+          <div class="be-val" id="commGross" style="font-size:13px">—</div>
+        </div>
+      </div>
+      <hr class="divider">
+      <div class="panel-title" style="margin-bottom:10px">Saturation Penalty <span style="text-transform:none;font-size:11px;color:#475569;font-weight:400">(prior spots)</span></div>
+      <div class="sat-row">
+        <div class="sat-input"><label>≤60 days</label><input type="number" id="prev60" value="0" min="0" max="10"></div>
+        <div class="sat-input"><label>61–120 days</label><input type="number" id="prev120" value="0" min="0" max="10"></div>
+        <div class="sat-input"><label>121+ days</label><input type="number" id="prev121" value="0" min="0" max="20"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-col">
+
+    <!-- Results -->
+    <div class="panel">
+      <div class="section-title">Results</div>
+      <div id="verdict" class="verdict green">
+        <span style="font-size:16px">✅</span>
+        <span id="verdictText">—</span>
+      </div>
+      <div class="results-grid">
+        <div class="metric-card hi">
+          <div class="metric-label">Payback Period</div>
+          <div class="metric-value" id="pbp">—</div>
+          <div class="metric-sub">months (CAC÷LTV×12) · lower = faster</div>
+        </div>
+        <div class="metric-card hi">
+          <div class="metric-label">ROAS (D21)</div>
+          <div class="metric-value" id="roas">—</div>
+          <div class="metric-sub">gross LTV / rate</div>
+        </div>
+        <div class="metric-card hi">
+          <div class="metric-label">CAC</div>
+          <div class="metric-value" id="cac">—</div>
+          <div class="metric-sub">projected cost/user</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Proj. D180 FTBs</div>
+          <div class="metric-value" id="projFtbs">—</div>
+          <div class="metric-sub">proj. D180 FTBs</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Adj. D180 FTBs</div>
+          <div class="metric-value" id="adjFtbs">—</div>
+          <div class="metric-sub">after sat. adj.</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Proj. Deal Value</div>
+          <div class="metric-value" id="projVal" style="font-size:17px">—</div>
+          <div class="metric-sub">D180 FTBs × LTV</div>
+        </div>
+      </div>
+
+      <!-- Breakeven callouts -->
+      <div id="spotInfoBar" style="display:none;background:#0f1117;border:1px solid #2d3748;border-radius:8px;padding:10px 14px;display:none;gap:24px;font-size:12px;margin-bottom:16px;flex-wrap:wrap">
+  <div class="be-item"><div class="be-label">Views</div><div class="be-val" id="siViews">—</div></div>
+  <div class="be-item"><div class="be-label">CPM</div><div class="be-val" id="siCpm">—</div></div>
+  <div class="be-item"><div class="be-label">D21 Status</div><div class="be-val" id="siStatus">—</div></div>
+</div>
+<div class="breakeven-bar" id="breakevenBar">
+        <div class="be-item"><div class="be-label">Max rate (1× ROAS)</div><div class="be-val" id="beRate">—</div></div>
+        <div class="be-item"><div class="be-label">Max rate (20-mo PBP)</div><div class="be-val" id="beRate12">—</div></div>
+        <div class="be-item"><div class="be-label">Max rate (target PBP)</div><div class="be-val" id="beRateTarget">—</div></div>
+        <div class="be-item">
+          <div class="be-label">Target PBP (months)</div>
+          <input type="number" id="targetPbp" value="20" min="1" max="120" style="width:60px;padding:3px 7px;font-size:13px;background:#1e2230;border:1px solid #2d3748;border-radius:6px;color:#e2e8f0;outline:none">
+        </div>
+      </div>
+    </div>
+
+    <!-- Rate sensitivity -->
+    <div class="panel">
+      <div class="sens-header">
+        <div class="section-title" style="margin:0">Rate Sensitivity</div>
+        <div style="font-size:11px;color:#475569">Dashed line = current rate · Green zone = profitable</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="sensChart"></canvas>
+      </div>
+    </div>
+
+    <!-- FTB accrual curve -->
+    <div class="panel">
+      <div class="section-title">FTB Accrual Curve (Updated L180D Model)</div>
+      <div class="chart-wrap-sm">
+        <canvas id="ftbChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Benchmark table -->
+    <div class="panel">
+      <div class="section-title">All Creator Benchmarks</div>
+      <table class="comp-table">
+        <thead><tr>
+          <th>Creator</th><th>Group</th><th>Spots</th>
+          <th>Avg Rate</th><th>Avg LTV</th><th>Avg D180 FTBs</th><th>ROAS</th>
+        </tr></thead>
+        <tbody id="compBody"></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Data ─────────────────────────────────────────────────────
+const FTB_CURVE = [0.0,0.0175,0.16734,0.24455,0.30583,0.33771,0.36018,0.3918,0.44181,0.45792,0.47769,0.50793,0.53832,0.553,0.57298,0.57762,0.58702,0.59354,0.60274,0.61449,0.61789,0.63089,0.63793,0.64355,0.65302,0.66496,0.6687,0.67102,0.67288,0.67722,0.67961,0.69015,0.69187,0.69879,0.70824,0.70852,0.71767,0.72335,0.72977,0.73177,0.73306,0.7379,0.74302,0.74504,0.7489,0.75147,0.75313,0.76249,0.76956,0.77199,0.77336,0.77545,0.77836,0.77987,0.7822,0.7837,0.78501,0.78581,0.78715,0.78925,0.79349,0.79655,0.79778,0.79892,0.80179,0.80476,0.80789,0.80907,0.81183,0.81304,0.81415,0.81837,0.81949,0.82068,0.82216,0.82438,0.82586,0.82989,0.8322,0.83573,0.83844,0.84075,0.84229,0.84383,0.84502,0.84662,0.8484,0.85025,0.85206,0.85467,0.8584,0.86021,0.86203,0.86403,0.86603,0.86803,0.87003,0.87103,0.87303,0.87503,0.87603,0.87803,0.87903,0.88103,0.88203,0.88403,0.88503,0.88703,0.88903,0.89103,0.89303,0.89403,0.89603,0.89803,0.89903,0.90103,0.90203,0.90403,0.90603,0.90803,0.91003,0.91103,0.91303,0.91503,0.91703,0.91903,0.92103,0.92303,0.92503,0.92603,0.92703,0.92903,0.93003,0.93103,0.93303,0.93403,0.93603,0.93703,0.93903,0.94003,0.94203,0.94303,0.94503,0.94703,0.94803,0.95003,0.95103,0.95303,0.95403,0.95603,0.95703,0.95903,0.96003,0.96203,0.96303,0.96503,0.96603,0.96703,0.96903,0.97003,0.97203,0.97303,0.97503,0.97603,0.97703,0.97903,0.98003,0.98103,0.98303,0.98403,0.98603,0.98703,0.98803,0.99003,0.99103,0.99203,0.99303,0.99503,0.99603,0.99703,0.99903,1.00003];
+const CUM_D21 = 0.63793;
+
+const BENCHMARKS = {"hopescope":{"avg_ltv":85.7,"avg_d180":1284.2,"avg_rate":67250,"spots":12,"deal_group":"Whatnot"},"sambuchayt":{"avg_ltv":45.4,"avg_d180":569.5,"avg_rate":21000,"spots":9,"deal_group":"Whatnot"},"samandcolby":{"avg_ltv":58.0,"avg_d180":1160.0,"avg_rate":101000,"spots":1,"deal_group":"Whatnot"},"fazerug":{"avg_ltv":54.9,"avg_d180":1606.3,"avg_rate":78000,"spots":2,"deal_group":"Whatnot"},"addiebowley":{"avg_ltv":51.6,"avg_d180":408.8,"avg_rate":15083,"spots":6,"deal_group":"Whatnot"},"crispy":{"avg_ltv":45.4,"avg_d180":711.5,"avg_rate":10750,"spots":4,"deal_group":"Whatnot"},"miamaples":{"avg_ltv":61.4,"avg_d180":1500.1,"avg_rate":50000,"spots":4,"deal_group":"Whatnot"},"danielferri":{"avg_ltv":59.7,"avg_d180":47.9,"avg_rate":14750,"spots":2,"deal_group":"Leveraged"},"alexahsue":{"avg_ltv":50.6,"avg_d180":687.6,"avg_rate":6950,"spots":2,"deal_group":"Whatnot"},"stevenschapiro":{"avg_ltv":93.0,"avg_d180":410.1,"avg_rate":21629,"spots":4,"deal_group":"Whatnot"},"ghoulboys":{"avg_ltv":84.0,"avg_d180":78.8,"avg_rate":15608,"spots":3,"deal_group":"Leveraged"},"4funguys":{"avg_ltv":43.0,"avg_d180":1205.2,"avg_rate":29750,"spots":2,"deal_group":"Whatnot"},"doitonadime":{"avg_ltv":83.4,"avg_d180":49.4,"avg_rate":10733,"spots":3,"deal_group":"Leveraged"},"garrett_watts":{"avg_ltv":66.7,"avg_d180":103.6,"avg_rate":7667,"spots":3,"deal_group":"Leveraged"},"nerdecrafter":{"avg_ltv":59.7,"avg_d180":21.6,"avg_rate":3575,"spots":4,"deal_group":"Leveraged"},"becauseisaac":{"avg_ltv":56.1,"avg_d180":3.7,"avg_rate":4025,"spots":1,"deal_group":"Leveraged"},"kurtisconner":{"avg_ltv":49.9,"avg_d180":372.8,"avg_rate":43667,"spots":6,"deal_group":"Leveraged"},"amberscholl":{"avg_ltv":66.2,"avg_d180":32.4,"avg_rate":17250,"spots":1,"deal_group":"Leveraged"},"tysboogieman":{"avg_ltv":62.4,"avg_d180":4.5,"avg_rate":2875,"spots":2,"deal_group":"Leveraged"},"sandeeyaw":{"avg_ltv":61.8,"avg_d180":19.2,"avg_rate":2185,"spots":3,"deal_group":"Leveraged"},"thatpracticalmom":{"avg_ltv":77.4,"avg_d180":19.6,"avg_rate":11500,"spots":1,"deal_group":"Leveraged"},"joeybart":{"avg_ltv":50.3,"avg_d180":482.2,"avg_rate":21467,"spots":3,"deal_group":"Leveraged"},"edwinolding":{"avg_ltv":54.8,"avg_d180":36.8,"avg_rate":16100,"spots":1,"deal_group":"Leveraged"},"txunamyortiz":{"avg_ltv":53.0,"avg_d180":7.3,"avg_rate":28750,"spots":1,"deal_group":"Leveraged"},"commanderathome":{"avg_ltv":53.6,"avg_d180":17.6,"avg_rate":4370,"spots":1,"deal_group":"Leveraged"},"tilvacuumdouspart":{"avg_ltv":66.7,"avg_d180":5.7,"avg_rate":3258,"spots":3,"deal_group":"Leveraged"},"purplecliffe":{"avg_ltv":60.6,"avg_d180":741.0,"avg_rate":3750,"spots":5,"deal_group":"Whatnot"},"micahsandman":{"avg_ltv":89.3,"avg_d180":268.4,"avg_rate":57500,"spots":1,"deal_group":"Leveraged"},"walcoms7":{"avg_ltv":53.7,"avg_d180":3.7,"avg_rate":1380,"spots":1,"deal_group":"Leveraged"},"scanada":{"avg_ltv":71.3,"avg_d180":6.1,"avg_rate":1495,"spots":1,"deal_group":"Leveraged"},"theactman":{"avg_ltv":72.4,"avg_d180":78.4,"avg_rate":28750,"spots":1,"deal_group":"Leveraged"},"wolfeyvgc":{"avg_ltv":60.4,"avg_d180":30.1,"avg_rate":23000,"spots":1,"deal_group":"Leveraged"},"zenithyt":{"avg_ltv":46.5,"avg_d180":62.3,"avg_rate":3938,"spots":2,"deal_group":"Leveraged"},"juliansvideos":{"avg_ltv":52.3,"avg_d180":31.8,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"dzeeff":{"avg_ltv":53.7,"avg_d180":15.6,"avg_rate":1238,"spots":3,"deal_group":"Leveraged"},"jmango1":{"avg_ltv":64.2,"avg_d180":17.8,"avg_rate":6900,"spots":1,"deal_group":"Leveraged"},"thejrose11":{"avg_ltv":63.0,"avg_d180":10.8,"avg_rate":2377,"spots":3,"deal_group":"Leveraged"},"chasebridges":{"avg_ltv":55.8,"avg_d180":9.2,"avg_rate":2875,"spots":1,"deal_group":"Leveraged"},"bkleaan":{"avg_ltv":57.0,"avg_d180":49.3,"avg_rate":6325,"spots":2,"deal_group":"Leveraged"},"lockstin":{"avg_ltv":57.8,"avg_d180":2.5,"avg_rate":4600,"spots":1,"deal_group":"Leveraged"},"cameronjoh94263":{"avg_ltv":117.9,"avg_d180":42.2,"avg_rate":4188,"spots":3,"deal_group":"Leveraged"},"biaheza":{"avg_ltv":41.0,"avg_d180":140.9,"avg_rate":33500,"spots":1,"deal_group":"Whatnot"},"spookyloopz":{"avg_ltv":123.0,"avg_d180":56.9,"avg_rate":3105,"spots":1,"deal_group":"Leveraged"},"jacksfilms":{"avg_ltv":67.3,"avg_d180":25.1,"avg_rate":14950,"spots":1,"deal_group":"Leveraged"},"wildcatfromyt":{"avg_ltv":65.0,"avg_d180":34.3,"avg_rate":11500,"spots":1,"deal_group":"Leveraged"},"mandjtv_michael":{"avg_ltv":57.8,"avg_d180":149.8,"avg_rate":14375,"spots":1,"deal_group":"Leveraged"},"leylatav":{"avg_ltv":51.4,"avg_d180":9.8,"avg_rate":17250,"spots":1,"deal_group":"Leveraged"},"covertgoblue":{"avg_ltv":76.2,"avg_d180":6.1,"avg_rate":1438,"spots":1,"deal_group":"Leveraged"},"richiebkid":{"avg_ltv":66.3,"avg_d180":36.6,"avg_rate":17250,"spots":1,"deal_group":"Leveraged"},"rachelthediva":{"avg_ltv":54.1,"avg_d180":3.7,"avg_rate":9200,"spots":1,"deal_group":"Leveraged"},"itsplayful":{"avg_ltv":56.7,"avg_d180":4.9,"avg_rate":2070,"spots":1,"deal_group":"Leveraged"},"antichef":{"avg_ltv":65.4,"avg_d180":2.5,"avg_rate":5750,"spots":1,"deal_group":"Leveraged"},"skyy_tcbk":{"avg_ltv":54.6,"avg_d180":1.2,"avg_rate":2012,"spots":1,"deal_group":"Leveraged"},"foundationdiscgolf":{"avg_ltv":76.0,"avg_d180":76.8,"avg_rate":1725,"spots":1,"deal_group":"Leveraged"},"frogbaiter":{"avg_ltv":73.6,"avg_d180":249.1,"avg_rate":54125,"spots":2,"deal_group":"Leveraged"},"layzelazy":{"avg_ltv":48.0,"avg_d180":61.2,"avg_rate":17250,"spots":1,"deal_group":"Leveraged"},"gameboyluke":{"avg_ltv":56.3,"avg_d180":14.1,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"rotparoge":{"avg_ltv":94.7,"avg_d180":57.0,"avg_rate":17250,"spots":1,"deal_group":"Leveraged"},"joshdubyt":{"avg_ltv":58.1,"avg_d180":41.9,"avg_rate":8050,"spots":1,"deal_group":"Leveraged"},"nathanstanz":{"avg_ltv":56.8,"avg_d180":1.8,"avg_rate":1955,"spots":1,"deal_group":"Leveraged"},"totallynotmark":{"avg_ltv":55.0,"avg_d180":8.0,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"blesiv":{"avg_ltv":56.3,"avg_d180":13.5,"avg_rate":8050,"spots":1,"deal_group":"Leveraged"},"flyingwheels":{"avg_ltv":66.6,"avg_d180":17.2,"avg_rate":1214,"spots":6,"deal_group":"Leveraged"},"peoplevsfood":{"avg_ltv":65.3,"avg_d180":18.8,"avg_rate":8050,"spots":1,"deal_group":"Leveraged"},"ethannestor":{"avg_ltv":55.7,"avg_d180":6.1,"avg_rate":5175,"spots":1,"deal_group":"Leveraged"},"jobbythehong":{"avg_ltv":53.0,"avg_d180":18.4,"avg_rate":2990,"spots":1,"deal_group":"Leveraged"},"mrsantizap":{"avg_ltv":61.7,"avg_d180":25.6,"avg_rate":1150,"spots":2,"deal_group":"Leveraged"},"grindhardplumbingco":{"avg_ltv":77.2,"avg_d180":325.4,"avg_rate":20688,"spots":2,"deal_group":"Leveraged"},"spitbrix":{"avg_ltv":58.0,"avg_d180":14.0,"avg_rate":3680,"spots":2,"deal_group":"Leveraged"},"gugafoods":{"avg_ltv":52.7,"avg_d180":28.8,"avg_rate":16000,"spots":1,"deal_group":"Whatnot"},"thecrudacorner":{"avg_ltv":54.4,"avg_d180":2.5,"avg_rate":8050,"spots":1,"deal_group":"Leveraged"},"patrickzeinali":{"avg_ltv":46.5,"avg_d180":47.2,"avg_rate":10000,"spots":1,"deal_group":"Whatnot"},"scottwozniak":{"avg_ltv":62.4,"avg_d180":18.9,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"thenoellekate":{"avg_ltv":53.0,"avg_d180":12.2,"avg_rate":4600,"spots":1,"deal_group":"Leveraged"},"peanutbg":{"avg_ltv":51.6,"avg_d180":31.3,"avg_rate":4600,"spots":1,"deal_group":"Leveraged"},"thesefoos":{"avg_ltv":75.3,"avg_d180":88.7,"avg_rate":9775,"spots":1,"deal_group":"Leveraged"},"mackenzieturner0":{"avg_ltv":54.4,"avg_d180":2.5,"avg_rate":11500,"spots":1,"deal_group":"Leveraged"},"purplethunderne":{"avg_ltv":53.5,"avg_d180":7.4,"avg_rate":2875,"spots":1,"deal_group":"Leveraged"},"emmymade":{"avg_ltv":53.0,"avg_d180":6.1,"avg_rate":4600,"spots":1,"deal_group":"Leveraged"},"gerohanirias":{"avg_ltv":53.5,"avg_d180":7.4,"avg_rate":3162,"spots":1,"deal_group":"Leveraged"},"malindapanton":{"avg_ltv":55.2,"avg_d180":1.2,"avg_rate":2300,"spots":1,"deal_group":"Leveraged"},"remindertext":{"avg_ltv":58.7,"avg_d180":83.2,"avg_rate":2875,"spots":1,"deal_group":"Leveraged"},"tylerbenderr":{"avg_ltv":54.9,"avg_d180":2.5,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"pokedex_fillers":{"avg_ltv":52.8,"avg_d180":11.0,"avg_rate":4025,"spots":1,"deal_group":"Leveraged"},"lolpodcast":{"avg_ltv":53.3,"avg_d180":5.5,"avg_rate":5750,"spots":1,"deal_group":"Leveraged"},"jcook2jiggy":{"avg_ltv":54.7,"avg_d180":1.2,"avg_rate":2875,"spots":1,"deal_group":"Leveraged"},"jackpembrook":{"avg_ltv":35.5,"avg_d180":287.8,"avg_rate":26000,"spots":1,"deal_group":"Whatnot"},"stephaniehar91033":{"avg_ltv":109.9,"avg_d180":26.3,"avg_rate":9200,"spots":1,"deal_group":"Leveraged"},"alondradessy":{"avg_ltv":54.2,"avg_d180":7.4,"avg_rate":4600,"spots":1,"deal_group":"Leveraged"},"tednivison":{"avg_ltv":48.2,"avg_d180":41.1,"avg_rate":11500,"spots":1,"deal_group":"Leveraged"},"jolly_brits":{"avg_ltv":56.0,"avg_d180":11.0,"avg_rate":25300,"spots":1,"deal_group":"Leveraged"},"hannahbayles":{"avg_ltv":53.6,"avg_d180":3.7,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"andrewlowe":{"avg_ltv":52.1,"avg_d180":23.3,"avg_rate":5175,"spots":1,"deal_group":"Leveraged"},"mottadanny13":{"avg_ltv":61.0,"avg_d180":49.1,"avg_rate":5750,"spots":1,"deal_group":"Leveraged"},"sonic3andknuckles":{"avg_ltv":61.9,"avg_d180":10.4,"avg_rate":2875,"spots":1,"deal_group":"Leveraged"},"dylanhuynhyt":{"avg_ltv":78.2,"avg_d180":944.0,"avg_rate":26000,"spots":1,"deal_group":"Whatnot"},"westenchamplin":{"avg_ltv":65.1,"avg_d180":620.6,"avg_rate":36000,"spots":1,"deal_group":"Whatnot"},"webberjillian":{"avg_ltv":55.2,"avg_d180":42.7,"avg_rate":4600,"spots":1,"deal_group":"Leveraged"},"laplatica":{"avg_ltv":60.2,"avg_d180":4.7,"avg_rate":2844,"spots":2,"deal_group":"Leveraged"},"glamourddive":{"avg_ltv":58.1,"avg_d180":33.2,"avg_rate":2192,"spots":3,"deal_group":"Leveraged"},"softdrinktv":{"avg_ltv":54.8,"avg_d180":3.7,"avg_rate":1150,"spots":1,"deal_group":"Leveraged"},"logandaza":{"avg_ltv":54.6,"avg_d180":2.5,"avg_rate":2300,"spots":1,"deal_group":"Leveraged"},"andrewflair":{"avg_ltv":55.6,"avg_d180":249.4,"avg_rate":10000,"spots":1,"deal_group":"Whatnot"},"raxxanterax":{"avg_ltv":54.1,"avg_d180":2.5,"avg_rate":2070,"spots":1,"deal_group":"Leveraged"},"davidddobrik":{"avg_ltv":99.3,"avg_d180":377.0,"avg_rate":143750,"spots":1,"deal_group":"Leveraged"},"vanwives":{"avg_ltv":71.9,"avg_d180":16.5,"avg_rate":21850,"spots":1,"deal_group":"Leveraged"},"lisigerman":{"avg_ltv":52.2,"avg_d180":69.4,"avg_rate":8050,"spots":1,"deal_group":"Leveraged"},"caddicarus":{"avg_ltv":71.6,"avg_d180":85.1,"avg_rate":31050,"spots":1,"deal_group":"Leveraged"},"xanderyikes":{"avg_ltv":34.1,"avg_d180":355.2,"avg_rate":16000,"spots":1,"deal_group":"Whatnot"},"esim3400":{"avg_ltv":80.1,"avg_d180":22.0,"avg_rate":9200,"spots":1,"deal_group":"Leveraged"},"trewcrew":{"avg_ltv":52.7,"avg_d180":6.7,"avg_rate":3162,"spots":1,"deal_group":"Leveraged"},"gavincarlsonn":{"avg_ltv":96.1,"avg_d180":25.0,"avg_rate":5750,"spots":1,"deal_group":"Leveraged"},"athenapyoutube":{"avg_ltv":53.8,"avg_d180":10.4,"avg_rate":4025,"spots":1,"deal_group":"Leveraged"},"trishp88":{"avg_ltv":85.7,"avg_d180":11.1,"avg_rate":16697,"spots":3,"deal_group":"Leveraged"},"mmg":{"avg_ltv":119.0,"avg_d180":175.4,"avg_rate":13800,"spots":1,"deal_group":"Leveraged"},"kaed98":{"avg_ltv":82.8,"avg_d180":42.1,"avg_rate":9775,"spots":1,"deal_group":"Leveraged"},"aaroncrafty":{"avg_ltv":55.1,"avg_d180":4.9,"avg_rate":3220,"spots":1,"deal_group":"Leveraged"},"casuallycomicsgirl":{"avg_ltv":54.1,"avg_d180":4.3,"avg_rate":1150,"spots":1,"deal_group":"Leveraged"},"ayofishing":{"avg_ltv":75.8,"avg_d180":49.0,"avg_rate":10350,"spots":1,"deal_group":"Leveraged"},"korzemba":{"avg_ltv":54.6,"avg_d180":1.8,"avg_rate":2300,"spots":1,"deal_group":"Leveraged"},"trentandallie":{"avg_ltv":54.2,"avg_d180":12.9,"avg_rate":9200,"spots":1,"deal_group":"Leveraged"},"sickos":{"avg_ltv":48.5,"avg_d180":59.7,"avg_rate":11500,"spots":1,"deal_group":"Leveraged"},"bikesandbeards":{"avg_ltv":55.0,"avg_d180":20.8,"avg_rate":18400,"spots":1,"deal_group":"Leveraged"},"tukibirdd":{"avg_ltv":40.1,"avg_d180":170.1,"avg_rate":4025,"spots":1,"deal_group":"Leveraged"},"yeptheboys":{"avg_ltv":83.1,"avg_d180":186.9,"avg_rate":24150,"spots":1,"deal_group":"Leveraged"},"avgn":{"avg_ltv":51.9,"avg_d180":9.8,"avg_rate":5750,"spots":1,"deal_group":"Leveraged"},"scottkress":{"avg_ltv":49.2,"avg_d180":23.8,"avg_rate":17538,"spots":1,"deal_group":"Leveraged"},"imbrandonfarris":{"avg_ltv":60.4,"avg_d180":315.5,"avg_rate":14375,"spots":1,"deal_group":"Leveraged"},"infinitebitstv":{"avg_ltv":61.3,"avg_d180":18.4,"avg_rate":11500,"spots":1,"deal_group":"Leveraged"},"maxthemeatguy":{"avg_ltv":44.9,"avg_d180":429.7,"avg_rate":34500,"spots":1,"deal_group":"Whatnot"},"nazmargarita":{"avg_ltv":56.1,"avg_d180":1.2,"avg_rate":2844,"spots":2,"deal_group":"Leveraged"},"danandphil":{"avg_ltv":50.5,"avg_d180":88.3,"avg_rate":18975,"spots":1,"deal_group":"Leveraged"},"trixiemattel":{"avg_ltv":59.6,"avg_d180":43.4,"avg_rate":14950,"spots":1,"deal_group":"Leveraged"},"nicogri52286":{"avg_ltv":50.3,"avg_d180":19.6,"avg_rate":25875,"spots":1,"deal_group":"Leveraged"},"andykingnyc":{"avg_ltv":58.4,"avg_d180":42.2,"avg_rate":5750,"spots":1,"deal_group":"Leveraged"},"bennysoliven":{"avg_ltv":56.6,"avg_d180":5.5,"avg_rate":4025,"spots":1,"deal_group":"Leveraged"},"prietohunters":{"avg_ltv":70.2,"avg_d180":6.7,"avg_rate":1200,"spots":1,"deal_group":"Leveraged"},"turndownforwalt":{"avg_ltv":55.6,"avg_d180":2.5,"avg_rate":2875,"spots":1,"deal_group":"Leveraged"},"brookesharks":{"avg_ltv":68.9,"avg_d180":140.8,"avg_rate":9200,"spots":1,"deal_group":"Leveraged"},"besteverfoodreviewshow":{"avg_ltv":55.8,"avg_d180":140.1,"avg_rate":24000,"spots":1,"deal_group":"Whatnot"},"kfoltyn":{"avg_ltv":52.5,"avg_d180":11.0,"avg_rate":20700,"spots":1,"deal_group":"Leveraged"},"mlwwiffleball":{"avg_ltv":61.9,"avg_d180":5.5,"avg_rate":2300,"spots":1,"deal_group":"Leveraged"},"abdsid12":{"avg_ltv":54.6,"avg_d180":1.2,"avg_rate":4000,"spots":1,"deal_group":"Leveraged"},"brenttv":{"avg_ltv":54.4,"avg_d180":2.4,"avg_rate":7475,"spots":1,"deal_group":"Leveraged"},"zacm13126":{"avg_ltv":52.5,"avg_d180":32.5,"avg_rate":8625,"spots":1,"deal_group":"Leveraged"},"chloeroseart":{"avg_ltv":55.3,"avg_d180":11.6,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"troyoboyo17":{"avg_ltv":53.2,"avg_d180":11.6,"avg_rate":2875,"spots":1,"deal_group":"Leveraged"},"harajukuaddy":{"avg_ltv":54.9,"avg_d180":25.1,"avg_rate":4025,"spots":1,"deal_group":"Leveraged"},"cameronfrostt":{"avg_ltv":71.6,"avg_d180":58.9,"avg_rate":14950,"spots":1,"deal_group":"Leveraged"},"seaniedew":{"avg_ltv":51.2,"avg_d180":41.1,"avg_rate":14375,"spots":1,"deal_group":"Leveraged"},"sros3":{"avg_ltv":56.6,"avg_d180":5.5,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"kingimari":{"avg_ltv":53.1,"avg_d180":10.4,"avg_rate":2250,"spots":1,"deal_group":"Leveraged"},"chondigital":{"avg_ltv":55.5,"avg_d180":3.7,"avg_rate":1650,"spots":1,"deal_group":"Leveraged"},"imamole":{"avg_ltv":54.8,"avg_d180":11.0,"avg_rate":1725,"spots":1,"deal_group":"Leveraged"},"burd69":{"avg_ltv":55.0,"avg_d180":2.5,"avg_rate":2415,"spots":1,"deal_group":"Leveraged"},"replaymode":{"avg_ltv":53.4,"avg_d180":11.0,"avg_rate":2070,"spots":1,"deal_group":"Leveraged"},"ardethayt":{"avg_ltv":53.5,"avg_d180":7.4,"avg_rate":3450,"spots":1,"deal_group":"Leveraged"},"socksirl":{"avg_ltv":56.0,"avg_d180":71.7,"avg_rate":92000,"spots":1,"deal_group":"Leveraged"},"swishout":{"avg_ltv":55.4,"avg_d180":3.7,"avg_rate":1725,"spots":1,"deal_group":"Leveraged"},"bigmitch26":{"avg_ltv":67.4,"avg_d180":51.5,"avg_rate":3105,"spots":1,"deal_group":"Leveraged"},"tanamongeau":{"avg_ltv":56.1,"avg_d180":22.6,"avg_rate":18000,"spots":1,"deal_group":"Leveraged"},"mattspears":{"avg_ltv":53.8,"avg_d180":409.4,"avg_rate":16000,"spots":1,"deal_group":"Whatnot"},"peytonhardin":{"avg_ltv":58.0,"avg_d180":46.5,"avg_rate":7650,"spots":1,"deal_group":"Leveraged"},"norollsbarred":{"avg_ltv":52.6,"avg_d180":6.1,"avg_rate":2025,"spots":1,"deal_group":"Leveraged"},"dharmannstudios":{"avg_ltv":54.7,"avg_d180":2.4,"avg_rate":15750,"spots":1,"deal_group":"Leveraged"},"cinemasins":{"avg_ltv":54.7,"avg_d180":2.5,"avg_rate":5625,"spots":1,"deal_group":"Leveraged"},"hunterwilliams":{"avg_ltv":50.2,"avg_d180":165.6,"avg_rate":22500,"spots":1,"deal_group":"Leveraged"},"gavingone":{"avg_ltv":54.8,"avg_d180":1.2,"avg_rate":984,"spots":1,"deal_group":"Leveraged"},"thetonioguajardo":{"avg_ltv":63.4,"avg_d180":172.2,"avg_rate":23500,"spots":1,"deal_group":"Whatnot"},"brandonjordan1024":{"avg_ltv":57.1,"avg_d180":40.8,"avg_rate":3375,"spots":1,"deal_group":"Leveraged"},"propdepartment":{"avg_ltv":53.0,"avg_d180":143.9,"avg_rate":5500,"spots":1,"deal_group":"Whatnot"},"skittlerampage":{"avg_ltv":52.2,"avg_d180":19.6,"avg_rate":1631,"spots":2,"deal_group":"Leveraged"},"allyduhrey":{"avg_ltv":50.8,"avg_d180":118.0,"avg_rate":11250,"spots":1,"deal_group":"Leveraged"},"meatcanyon":{"avg_ltv":76.9,"avg_d180":173.9,"avg_rate":19125,"spots":1,"deal_group":"Leveraged"},"joshtko":{"avg_ltv":55.4,"avg_d180":5.1,"avg_rate":1688,"spots":1,"deal_group":"Leveraged"},"adamrayokay":{"avg_ltv":63.3,"avg_d180":41.8,"avg_rate":7875,"spots":1,"deal_group":"Leveraged"},"sloanhooks":{"avg_ltv":54.5,"avg_d180":1.9,"avg_rate":5625,"spots":1,"deal_group":"Leveraged"},"dontetheprofessor":{"avg_ltv":55.3,"avg_d180":1.3,"avg_rate":1125,"spots":1,"deal_group":"Leveraged"},"crispystavern":{"avg_ltv":54.9,"avg_d180":8.4,"avg_rate":1125,"spots":1,"deal_group":"Leveraged"},"therealbeardedmechanic":{"avg_ltv":53.8,"avg_d180":20.4,"avg_rate":8438,"spots":1,"deal_group":"Leveraged"},"allietricaso":{"avg_ltv":49.4,"avg_d180":63.7,"avg_rate":2250,"spots":1,"deal_group":"Leveraged"},"rrrawlings":{"avg_ltv":59.0,"avg_d180":9.2,"avg_rate":10125,"spots":1,"deal_group":"Leveraged"},"wazminator":{"avg_ltv":53.5,"avg_d180":8.6,"avg_rate":9000,"spots":1,"deal_group":"Leveraged"},"larray1":{"avg_ltv":51.4,"avg_d180":55.3,"avg_rate":22500,"spots":1,"deal_group":"Leveraged"},"livbev":{"avg_ltv":53.6,"avg_d180":8.1,"avg_rate":6188,"spots":1,"deal_group":"Leveraged"},"jeffrossen":{"avg_ltv":74.0,"avg_d180":31.2,"avg_rate":5625,"spots":1,"deal_group":"Leveraged"},"rylandadams":{"avg_ltv":63.8,"avg_d180":78.3,"avg_rate":19125,"spots":1,"deal_group":"Leveraged"},"b942026":{"avg_ltv":49.5,"avg_d180":77.0,"avg_rate":15750,"spots":1,"deal_group":"Leveraged"},"jonkerlin":{"avg_ltv":54.3,"avg_d180":2.8,"avg_rate":1800,"spots":1,"deal_group":"Leveraged"},"shadypenguinn":{"avg_ltv":55.0,"avg_d180":21.5,"avg_rate":3600,"spots":1,"deal_group":"Leveraged"},"wnycards":{"avg_ltv":83.8,"avg_d180":36.1,"avg_rate":584,"spots":6,"deal_group":"Leveraged"},"jaycote7":{"avg_ltv":58.0,"avg_d180":13.8,"avg_rate":2812,"spots":1,"deal_group":"Leveraged"},"tjhuntofficial":{"avg_ltv":62.5,"avg_d180":66.1,"avg_rate":6750,"spots":1,"deal_group":"Leveraged"},"pableezi":{"avg_ltv":55.0,"avg_d180":15.4,"avg_rate":3375,"spots":1,"deal_group":"Leveraged"},"karkatsg":{"avg_ltv":54.8,"avg_d180":1.5,"avg_rate":1012,"spots":1,"deal_group":"Leveraged"},"groovygavin":{"avg_ltv":51.8,"avg_d180":24.6,"avg_rate":33750,"spots":1,"deal_group":"Leveraged"},"justtkass":{"avg_ltv":59.5,"avg_d180":127.2,"avg_rate":39375,"spots":1,"deal_group":"Leveraged"},"oversteeroriginals":{"avg_ltv":56.8,"avg_d180":3.3,"avg_rate":7031,"spots":1,"deal_group":"Leveraged"},"actuallyjose":{"avg_ltv":55.2,"avg_d180":3.3,"avg_rate":2250,"spots":1,"deal_group":"Leveraged"},"mattsoffroadrecovery":{"avg_ltv":172.4,"avg_d180":118.3,"avg_rate":19688,"spots":1,"deal_group":"Leveraged"},"bama_bass":{"avg_ltv":75.3,"avg_d180":92.7,"avg_rate":12656,"spots":1,"deal_group":"Leveraged"},"sydneezora":{"avg_ltv":53.8,"avg_d180":15.5,"avg_rate":2812,"spots":1,"deal_group":"Leveraged"},"am_hoops":{"avg_ltv":53.8,"avg_d180":14.0,"avg_rate":3375,"spots":1,"deal_group":"Leveraged"},"yoboypizza":{"avg_ltv":49.9,"avg_d180":69.2,"avg_rate":4500,"spots":1,"deal_group":"Leveraged"},"next22chapter":{"avg_ltv":55.1,"avg_d180":4.0,"avg_rate":4500,"spots":1,"deal_group":"Leveraged"},"filmcooper":{"avg_ltv":56.6,"avg_d180":25.0,"avg_rate":20250,"spots":1,"deal_group":"Leveraged"},"houndi2204":{"avg_ltv":54.5,"avg_d180":9.3,"avg_rate":675,"spots":1,"deal_group":"Leveraged"},"alexasunshine83":{"avg_ltv":54.9,"avg_d180":2.2,"avg_rate":2250,"spots":1,"deal_group":"Leveraged"},"girltalkseries":{"avg_ltv":53.3,"avg_d180":20.6,"avg_rate":5625,"spots":1,"deal_group":"Leveraged"},"elizabethgor75653":{"avg_ltv":54.1,"avg_d180":2.2,"avg_rate":1125,"spots":1,"deal_group":"Leveraged"},"jenna_phipps":{"avg_ltv":57.3,"avg_d180":31.5,"avg_rate":28125,"spots":1,"deal_group":"Leveraged"},"sturniolotriplets123":{"avg_ltv":55.4,"avg_d180":31.9,"avg_rate":16875,"spots":1,"deal_group":"Leveraged"},"williambro92459":{"avg_ltv":54.4,"avg_d180":5.1,"avg_rate":2588,"spots":1,"deal_group":"Leveraged"},"metaljesusrocks":{"avg_ltv":53.3,"avg_d180":18.6,"avg_rate":2812,"spots":1,"deal_group":"Leveraged"},"linkus77":{"avg_ltv":56.1,"avg_d180":3.8,"avg_rate":3375,"spots":1,"deal_group":"Leveraged"},"killdozer_tv":{"avg_ltv":47.2,"avg_d180":152.9,"avg_rate":20250,"spots":1,"deal_group":"Leveraged"},"newrockstars":{"avg_ltv":53.0,"avg_d180":7.0,"avg_rate":3938,"spots":1,"deal_group":"Leveraged"},"louisayy":{"avg_ltv":48.1,"avg_d180":72.5,"avg_rate":22500,"spots":1,"deal_group":"Leveraged"},"krunq":{"avg_ltv":52.9,"avg_d180":8.2,"avg_rate":1688,"spots":1,"deal_group":"Leveraged"},"vanossgaming":{"avg_ltv":43.8,"avg_d180":577.2,"avg_rate":36000,"spots":1,"deal_group":"Leveraged"},"prestonplayz":{"avg_ltv":55.2,"avg_d180":6.3,"avg_rate":39375,"spots":1,"deal_group":"Leveraged"},"kagethe_don":{"avg_ltv":54.1,"avg_d180":3.2,"avg_rate":4500,"spots":1,"deal_group":"Leveraged"}};
+
+const SPOTS = [{"id":"0","username":"hopescope","deal_group":"Whatnot","date":"2025-05-08","rate":15500,"views":2416614,"cpm":6.41,"proj_d180":582.7,"stab_ltv":99.6,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"1","username":"hopescope","deal_group":"Whatnot","date":"2025-06-19","rate":15500,"views":1153211,"cpm":13.44,"proj_d180":485.0,"stab_ltv":84.62,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"2","username":"hopescope","deal_group":"Whatnot","date":"2025-07-12","rate":125000,"views":11340649,"cpm":11.02,"proj_d180":3126.4,"stab_ltv":122.67,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"3","username":"hopescope","deal_group":"Whatnot","date":"2025-09-13","rate":75250,"views":8792920,"cpm":8.56,"proj_d180":1508.5,"stab_ltv":108.86,"d21_complete":true,"prev60":0,"prev120":2,"prev121":1},{"id":"4","username":"hopescope","deal_group":"Whatnot","date":"2025-10-04","rate":75250,"views":5144458,"cpm":14.63,"proj_d180":561.7,"stab_ltv":95.4,"d21_complete":true,"prev60":1,"prev120":2,"prev121":1},{"id":"5","username":"sambuchayt","deal_group":"Whatnot","date":"2025-10-06","rate":21000,"views":2985672,"cpm":7.03,"proj_d180":579.6,"stab_ltv":53.22,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"6","username":"samandcolby","deal_group":"Whatnot","date":"2025-10-26","rate":101000,"views":16711519,"cpm":6.04,"proj_d180":1160.0,"stab_ltv":58.03,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"7","username":"fazerug","deal_group":"Whatnot","date":"2025-11-12","rate":65000,"views":1884187,"cpm":34.5,"proj_d180":2256.3,"stab_ltv":60.97,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"8","username":"hopescope","deal_group":"Whatnot","date":"2025-11-22","rate":75250,"views":4223816,"cpm":17.82,"proj_d180":1399.8,"stab_ltv":77.07,"d21_complete":true,"prev60":1,"prev120":1,"prev121":3},{"id":"9","username":"addiebowley","deal_group":"Whatnot","date":"2025-11-22","rate":25500,"views":2261513,"cpm":11.28,"proj_d180":227.2,"stab_ltv":60.21,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"10","username":"crispy","deal_group":"Whatnot","date":"2025-11-23","rate":16500,"views":964774,"cpm":17.1,"proj_d180":554.0,"stab_ltv":42.33,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"11","username":"sambuchayt","deal_group":"Whatnot","date":"2025-11-27","rate":21000,"views":1490037,"cpm":14.09,"proj_d180":296.4,"stab_ltv":45.01,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"12","username":"miamaples","deal_group":"Whatnot","date":"2025-12-05","rate":54500,"views":2152131,"cpm":25.32,"proj_d180":2914.9,"stab_ltv":60.83,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"13","username":"hopescope","deal_group":"Whatnot","date":"2025-12-20","rate":75250,"views":6517248,"cpm":11.55,"proj_d180":891.2,"stab_ltv":78.73,"d21_complete":true,"prev60":1,"prev120":2,"prev121":3},{"id":"14","username":"sambuchayt","deal_group":"Whatnot","date":"2025-12-22","rate":21000,"views":2839087,"cpm":7.4,"proj_d180":751.8,"stab_ltv":44.6,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"15","username":"sambuchayt","deal_group":"Whatnot","date":"2026-01-15","rate":21000,"views":2009534,"cpm":10.45,"proj_d180":712.9,"stab_ltv":45.36,"d21_complete":true,"prev60":2,"prev120":1,"prev121":0},{"id":"16","username":"danielferri","deal_group":"Whatnot","date":"2026-01-23","rate":16000,"views":6848980,"cpm":2.34,"proj_d180":89.8,"stab_ltv":65.54,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"17","username":"alexahsue","deal_group":"Whatnot","date":"2026-01-23","rate":6900,"views":538897,"cpm":12.8,"proj_d180":286.7,"stab_ltv":55.87,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"18","username":"addiebowley","deal_group":"Whatnot","date":"2026-01-24","rate":13000,"views":1056393,"cpm":12.31,"proj_d180":454.0,"stab_ltv":53.9,"d21_complete":true,"prev60":0,"prev120":1,"prev121":0},{"id":"19","username":"addiebowley","deal_group":"Whatnot","date":"2026-02-08","rate":13000,"views":2909853,"cpm":4.47,"proj_d180":412.5,"stab_ltv":53.71,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"20","username":"sambuchayt","deal_group":"Whatnot","date":"2026-02-09","rate":21000,"views":877377,"cpm":23.93,"proj_d180":533.3,"stab_ltv":44.45,"d21_complete":true,"prev60":2,"prev120":1,"prev121":1},{"id":"21","username":"stevenschapiro","deal_group":"Whatnot","date":"2026-02-14","rate":19908,"views":1635032,"cpm":12.18,"proj_d180":513.8,"stab_ltv":82.16,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"22","username":"ghoulboys","deal_group":"Leveraged","date":"2026-02-19","rate":17250,"views":1089346,"cpm":15.84,"proj_d180":102.4,"stab_ltv":64.58,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"23","username":"4funguys","deal_group":"Whatnot","date":"2026-02-20","rate":26000,"views":1427833,"cpm":18.21,"proj_d180":962.2,"stab_ltv":41.45,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"24","username":"doitonadime","deal_group":"Leveraged","date":"2026-02-24","rate":11500,"views":166171,"cpm":69.21,"proj_d180":78.5,"stab_ltv":70.65,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"25","username":"garrett_watts","deal_group":"Leveraged","date":"2026-02-26","rate":8050,"views":158060,"cpm":50.93,"proj_d180":125.5,"stab_ltv":67.59,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"26","username":"miamaples","deal_group":"Whatnot","date":"2026-02-27","rate":54500,"views":1399046,"cpm":38.96,"proj_d180":970.0,"stab_ltv":67.74,"d21_complete":true,"prev60":0,"prev120":1,"prev121":0},{"id":"27","username":"nerdecrafter","deal_group":"Leveraged","date":"2026-02-27","rate":4025,"views":144056,"cpm":27.94,"proj_d180":34.9,"stab_ltv":70.45,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"28","username":"becauseisaac","deal_group":"Leveraged","date":"2026-02-27","rate":4025,"views":243969,"cpm":16.5,"proj_d180":3.7,"stab_ltv":56.14,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"29","username":"kurtisconner","deal_group":"Leveraged","date":"2026-02-28","rate":115000,"views":4331101,"cpm":26.55,"proj_d180":948.0,"stab_ltv":54.39,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"30","username":"amberscholl","deal_group":"Leveraged","date":"2026-02-28","rate":17250,"views":139485,"cpm":123.67,"proj_d180":32.4,"stab_ltv":66.2,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"31","username":"tysboogieman","deal_group":"Leveraged","date":"2026-03-02","rate":3450,"views":73035,"cpm":47.24,"proj_d180":7.4,"stab_ltv":68.34,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"32","username":"sandeeyaw","deal_group":"Leveraged","date":"2026-03-04","rate":2300,"views":60788,"cpm":37.84,"proj_d180":21.1,"stab_ltv":60.16,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"33","username":"thatpracticalmom","deal_group":"Leveraged","date":"2026-03-05","rate":11500,"views":196582,"cpm":58.5,"proj_d180":19.6,"stab_ltv":77.41,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"34","username":"kurtisconner","deal_group":"Leveraged","date":"2026-03-07","rate":8625,"views":130006,"cpm":66.34,"proj_d180":389.3,"stab_ltv":54.36,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"35","username":"joeybart","deal_group":"Leveraged","date":"2026-03-07","rate":23000,"views":1456136,"cpm":15.8,"proj_d180":543.5,"stab_ltv":41.72,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"36","username":"edwinolding","deal_group":"Leveraged","date":"2026-03-07","rate":16100,"views":416555,"cpm":38.65,"proj_d180":36.8,"stab_ltv":54.78,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"37","username":"crispy","deal_group":"Whatnot","date":"2026-03-11","rate":8833,"views":313289,"cpm":28.19,"proj_d180":757.4,"stab_ltv":52.46,"d21_complete":true,"prev60":0,"prev120":1,"prev121":0},{"id":"38","username":"sambuchayt","deal_group":"Whatnot","date":"2026-03-12","rate":21000,"views":1616716,"cpm":12.99,"proj_d180":538.3,"stab_ltv":51.79,"d21_complete":true,"prev60":2,"prev120":2,"prev121":1},{"id":"39","username":"addiebowley","deal_group":"Whatnot","date":"2026-03-14","rate":13000,"views":1140133,"cpm":11.4,"proj_d180":292.8,"stab_ltv":52.56,"d21_complete":true,"prev60":2,"prev120":1,"prev121":0},{"id":"40","username":"txunamyortiz","deal_group":"Leveraged","date":"2026-03-14","rate":28750,"views":376265,"cpm":76.41,"proj_d180":7.3,"stab_ltv":53.0,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"41","username":"hopescope","deal_group":"Whatnot","date":"2026-03-14","rate":70000,"views":3467853,"cpm":20.19,"proj_d180":2124.3,"stab_ltv":85.12,"d21_complete":true,"prev60":0,"prev120":2,"prev121":5},{"id":"42","username":"commanderathome","deal_group":"Leveraged","date":"2026-03-18","rate":4370,"views":225087,"cpm":19.41,"proj_d180":17.6,"stab_ltv":53.56,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"43","username":"tilvacuumdouspart","deal_group":"Leveraged","date":"2026-03-18","rate":3450,"views":31520,"cpm":109.45,"proj_d180":8.6,"stab_ltv":85.01,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"44","username":"purplecliffe","deal_group":"Whatnot","date":"2026-03-18","rate":3750,"views":323024,"cpm":11.61,"proj_d180":980.0,"stab_ltv":53.96,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"45","username":"micahsandman","deal_group":"Leveraged","date":"2026-03-19","rate":57500,"views":3795411,"cpm":15.15,"proj_d180":268.4,"stab_ltv":89.32,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"46","username":"hopescope","deal_group":"Whatnot","date":"2026-03-19","rate":70000,"views":980373,"cpm":71.4,"proj_d180":1345.8,"stab_ltv":84.97,"d21_complete":true,"prev60":1,"prev120":2,"prev121":5},{"id":"47","username":"walcoms7","deal_group":"Leveraged","date":"2026-03-20","rate":1380,"views":29490,"cpm":46.8,"proj_d180":3.7,"stab_ltv":53.72,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"48","username":"scanada","deal_group":"Leveraged","date":"2026-03-20","rate":1495,"views":33123,"cpm":45.13,"proj_d180":6.1,"stab_ltv":71.33,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"49","username":"kurtisconner","deal_group":"Leveraged","date":"2026-03-21","rate":8625,"views":83048,"cpm":103.86,"proj_d180":124.3,"stab_ltv":47.71,"d21_complete":true,"prev60":2,"prev120":0,"prev121":0},{"id":"50","username":"theactman","deal_group":"Leveraged","date":"2026-03-21","rate":28750,"views":845377,"cpm":34.01,"proj_d180":78.4,"stab_ltv":72.44,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"51","username":"wolfeyvgc","deal_group":"Leveraged","date":"2026-03-21","rate":23000,"views":1095030,"cpm":21.0,"proj_d180":30.1,"stab_ltv":60.36,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"52","username":"purplecliffe","deal_group":"Whatnot","date":"2026-03-21","rate":3750,"views":433348,"cpm":8.65,"proj_d180":678.5,"stab_ltv":59.71,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"53","username":"zenithyt","deal_group":"Whatnot","date":"2026-03-21","rate":4500,"views":463070,"cpm":9.72,"proj_d180":74.1,"stab_ltv":42.47,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"54","username":"juliansvideos","deal_group":"Leveraged","date":"2026-03-23","rate":3450,"views":250358,"cpm":13.78,"proj_d180":31.8,"stab_ltv":52.34,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"55","username":"dzeeff","deal_group":"Leveraged","date":"2026-03-25","rate":1438,"views":117553,"cpm":12.23,"proj_d180":10.4,"stab_ltv":53.9,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"56","username":"jmango1","deal_group":"Leveraged","date":"2026-03-25","rate":6900,"views":272688,"cpm":25.3,"proj_d180":17.8,"stab_ltv":64.21,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"57","username":"thejrose11","deal_group":"Leveraged","date":"2026-03-25","rate":2530,"views":203635,"cpm":12.42,"proj_d180":19.6,"stab_ltv":79.35,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"58","username":"chasebridges","deal_group":"Leveraged","date":"2026-03-25","rate":2875,"views":175820,"cpm":16.35,"proj_d180":9.2,"stab_ltv":55.81,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"59","username":"bkleaan","deal_group":"Leveraged","date":"2026-03-26","rate":6900,"views":313381,"cpm":22.02,"proj_d180":45.3,"stab_ltv":65.12,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"60","username":"lockstin","deal_group":"Leveraged","date":"2026-03-27","rate":4600,"views":63174,"cpm":72.81,"proj_d180":2.5,"stab_ltv":57.82,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"61","username":"cameronjoh94263","deal_group":"Leveraged","date":"2026-03-28","rate":4600,"views":201802,"cpm":22.79,"proj_d180":35.5,"stab_ltv":166.08,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"62","username":"biaheza","deal_group":"Whatnot","date":"2026-03-28","rate":33500,"views":551166,"cpm":60.78,"proj_d180":140.9,"stab_ltv":41.01,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"63","username":"spookyloopz","deal_group":"Leveraged","date":"2026-03-28","rate":3105,"views":266839,"cpm":11.64,"proj_d180":56.9,"stab_ltv":123.05,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"64","username":"stevenschapiro","deal_group":"Whatnot","date":"2026-03-28","rate":23219,"views":1386982,"cpm":16.74,"proj_d180":488.4,"stab_ltv":74.75,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"65","username":"alexahsue","deal_group":"Whatnot","date":"2026-03-29","rate":7000,"views":1227498,"cpm":5.7,"proj_d180":1088.4,"stab_ltv":45.26,"d21_complete":true,"prev60":0,"prev120":1,"prev121":0},{"id":"66","username":"jacksfilms","deal_group":"Leveraged","date":"2026-03-30","rate":14950,"views":295093,"cpm":50.66,"proj_d180":25.1,"stab_ltv":67.34,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"67","username":"wildcatfromyt","deal_group":"Leveraged","date":"2026-03-30","rate":11500,"views":235111,"cpm":48.91,"proj_d180":34.3,"stab_ltv":64.99,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"68","username":"mandjtv_michael","deal_group":"Leveraged","date":"2026-03-31","rate":14375,"views":992612,"cpm":14.48,"proj_d180":149.8,"stab_ltv":57.77,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"69","username":"leylatav","deal_group":"Leveraged","date":"2026-03-31","rate":17250,"views":793388,"cpm":21.74,"proj_d180":9.8,"stab_ltv":51.36,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"70","username":"covertgoblue","deal_group":"Leveraged","date":"2026-04-01","rate":1438,"views":41823,"cpm":34.37,"proj_d180":6.1,"stab_ltv":76.22,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"71","username":"richiebkid","deal_group":"Leveraged","date":"2026-04-01","rate":17250,"views":1208944,"cpm":14.27,"proj_d180":36.6,"stab_ltv":66.29,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"72","username":"ghoulboys","deal_group":"Leveraged","date":"2026-04-02","rate":14950,"views":962849,"cpm":15.53,"proj_d180":86.5,"stab_ltv":125.08,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"73","username":"nerdecrafter","deal_group":"Leveraged","date":"2026-04-03","rate":3450,"views":163445,"cpm":21.11,"proj_d180":14.1,"stab_ltv":56.49,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"74","username":"kurtisconner","deal_group":"Leveraged","date":"2026-04-04","rate":8625,"views":34311,"cpm":251.38,"proj_d180":75.3,"stab_ltv":48.7,"d21_complete":true,"prev60":3,"prev120":0,"prev121":0},{"id":"75","username":"rachelthediva","deal_group":"Leveraged","date":"2026-04-07","rate":9200,"views":376694,"cpm":24.42,"proj_d180":3.7,"stab_ltv":54.08,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"76","username":"sambuchayt","deal_group":"Whatnot","date":"2026-04-09","rate":21000,"views":1270418,"cpm":16.53,"proj_d180":558.3,"stab_ltv":39.8,"d21_complete":true,"prev60":2,"prev120":2,"prev121":2},{"id":"77","username":"miamaples","deal_group":"Whatnot","date":"2026-04-10","rate":45500,"views":1431689,"cpm":31.78,"proj_d180":1526.8,"stab_ltv":61.54,"d21_complete":true,"prev60":1,"prev120":0,"prev121":1},{"id":"78","username":"itsplayful","deal_group":"Leveraged","date":"2026-04-10","rate":2070,"views":177071,"cpm":11.69,"proj_d180":4.9,"stab_ltv":56.67,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"79","username":"antichef","deal_group":"Leveraged","date":"2026-04-12","rate":5750,"views":97577,"cpm":58.93,"proj_d180":2.5,"stab_ltv":65.41,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"80","username":"skyy_tcbk","deal_group":"Leveraged","date":"2026-04-15","rate":2012,"views":28348,"cpm":70.99,"proj_d180":1.2,"stab_ltv":54.62,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"81","username":"tilvacuumdouspart","deal_group":"Leveraged","date":"2026-04-15","rate":3162,"views":29439,"cpm":107.43,"proj_d180":5.0,"stab_ltv":58.06,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"82","username":"foundationdiscgolf","deal_group":"Leveraged","date":"2026-04-16","rate":1725,"views":52211,"cpm":33.04,"proj_d180":76.8,"stab_ltv":75.96,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"83","username":"joeybart","deal_group":"Leveraged","date":"2026-04-17","rate":20700,"views":815820,"cpm":25.37,"proj_d180":336.6,"stab_ltv":56.15,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"84","username":"frogbaiter","deal_group":"Leveraged","date":"2026-04-17","rate":63250,"views":2642838,"cpm":23.93,"proj_d180":329.2,"stab_ltv":69.68,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"85","username":"kurtisconner","deal_group":"Leveraged","date":"2026-04-18","rate":8625,"views":192618,"cpm":44.78,"proj_d180":53.5,"stab_ltv":43.83,"d21_complete":true,"prev60":4,"prev120":0,"prev121":0},{"id":"86","username":"stevenschapiro","deal_group":"Whatnot","date":"2026-04-18","rate":21390,"views":1176852,"cpm":18.18,"proj_d180":333.3,"stab_ltv":159.41,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"87","username":"layzelazy","deal_group":"Leveraged","date":"2026-04-18","rate":17250,"views":1073767,"cpm":16.06,"proj_d180":61.2,"stab_ltv":48.03,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"88","username":"hopescope","deal_group":"Whatnot","date":"2026-04-18","rate":70000,"views":3340815,"cpm":20.95,"proj_d180":1088.6,"stab_ltv":59.78,"d21_complete":true,"prev60":2,"prev120":1,"prev121":6},{"id":"89","username":"4funguys","deal_group":"Whatnot","date":"2026-04-19","rate":33500,"views":2575906,"cpm":13.01,"proj_d180":1448.1,"stab_ltv":44.55,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"90","username":"gameboyluke","deal_group":"Leveraged","date":"2026-04-20","rate":3450,"views":167812,"cpm":20.56,"proj_d180":14.1,"stab_ltv":56.34,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"91","username":"rotparoge","deal_group":"Leveraged","date":"2026-04-20","rate":17250,"views":552377,"cpm":31.23,"proj_d180":57.0,"stab_ltv":94.72,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"92","username":"doitonadime","deal_group":"Leveraged","date":"2026-04-21","rate":10350,"views":130328,"cpm":79.42,"proj_d180":31.4,"stab_ltv":80.08,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"93","username":"joshdubyt","deal_group":"Leveraged","date":"2026-04-22","rate":8050,"views":521577,"cpm":15.43,"proj_d180":41.9,"stab_ltv":58.08,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"94","username":"nathanstanz","deal_group":"Leveraged","date":"2026-04-24","rate":1955,"views":29542,"cpm":66.18,"proj_d180":1.8,"stab_ltv":56.77,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"95","username":"totallynotmark","deal_group":"Leveraged","date":"2026-04-24","rate":3450,"views":138565,"cpm":24.9,"proj_d180":8.0,"stab_ltv":55.03,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"96","username":"blesiv","deal_group":"Leveraged","date":"2026-04-24","rate":8050,"views":289630,"cpm":27.79,"proj_d180":13.5,"stab_ltv":56.34,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"97","username":"flyingwheels","deal_group":"Leveraged","date":"2026-04-24","rate":1725,"views":71883,"cpm":24.0,"proj_d180":28.8,"stab_ltv":81.43,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"98","username":"peoplevsfood","deal_group":"Leveraged","date":"2026-04-24","rate":8050,"views":676739,"cpm":11.9,"proj_d180":18.8,"stab_ltv":65.28,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"99","username":"ethannestor","deal_group":"Leveraged","date":"2026-04-25","rate":5175,"views":48785,"cpm":106.08,"proj_d180":6.1,"stab_ltv":55.68,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"100","username":"jobbythehong","deal_group":"Leveraged","date":"2026-04-25","rate":2990,"views":90420,"cpm":33.07,"proj_d180":18.4,"stab_ltv":53.02,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"101","username":"mrsantizap","deal_group":"Leveraged","date":"2026-04-25","rate":1150,"views":121645,"cpm":9.45,"proj_d180":39.6,"stab_ltv":65.04,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"102","username":"grindhardplumbingco","deal_group":"Whatnot","date":"2026-04-25","rate":20000,"views":1160940,"cpm":17.23,"proj_d180":515.0,"stab_ltv":68.83,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"103","username":"spitbrix","deal_group":"Leveraged","date":"2026-04-25","rate":3680,"views":47235,"cpm":77.91,"proj_d180":16.4,"stab_ltv":52.89,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"104","username":"gugafoods","deal_group":"Whatnot","date":"2026-04-26","rate":16000,"views":327709,"cpm":48.82,"proj_d180":28.8,"stab_ltv":52.73,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"105","username":"thecrudacorner","deal_group":"Leveraged","date":"2026-04-26","rate":8050,"views":266975,"cpm":30.15,"proj_d180":2.5,"stab_ltv":54.4,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"106","username":"patrickzeinali","deal_group":"Whatnot","date":"2026-04-26","rate":10000,"views":500594,"cpm":19.98,"proj_d180":47.2,"stab_ltv":46.48,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"107","username":"scottwozniak","deal_group":"Leveraged","date":"2026-04-27","rate":3450,"views":223134,"cpm":15.46,"proj_d180":18.9,"stab_ltv":62.42,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"108","username":"thenoellekate","deal_group":"Leveraged","date":"2026-04-28","rate":4600,"views":131899,"cpm":34.88,"proj_d180":12.2,"stab_ltv":53.04,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"109","username":"peanutbg","deal_group":"Leveraged","date":"2026-04-28","rate":4600,"views":232048,"cpm":19.82,"proj_d180":31.3,"stab_ltv":51.63,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"110","username":"sandeeyaw","deal_group":"Leveraged","date":"2026-04-28","rate":2128,"views":44231,"cpm":48.1,"proj_d180":21.0,"stab_ltv":68.46,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"111","username":"thesefoos","deal_group":"Leveraged","date":"2026-04-28","rate":9775,"views":552198,"cpm":17.7,"proj_d180":88.7,"stab_ltv":75.32,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"112","username":"mackenzieturner0","deal_group":"Leveraged","date":"2026-04-29","rate":11500,"views":332740,"cpm":34.56,"proj_d180":2.5,"stab_ltv":54.35,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"113","username":"thejrose11","deal_group":"Leveraged","date":"2026-04-29","rate":2300,"views":143109,"cpm":16.07,"proj_d180":5.5,"stab_ltv":53.27,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"114","username":"crispy","deal_group":"Whatnot","date":"2026-04-29","rate":8833,"views":217047,"cpm":40.7,"proj_d180":384.2,"stab_ltv":46.55,"d21_complete":true,"prev60":1,"prev120":0,"prev121":1},{"id":"115","username":"purplethunderne","deal_group":"Leveraged","date":"2026-04-30","rate":2875,"views":133047,"cpm":21.61,"proj_d180":7.4,"stab_ltv":53.45,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"116","username":"emmymade","deal_group":"Leveraged","date":"2026-04-30","rate":4600,"views":50075,"cpm":91.86,"proj_d180":6.1,"stab_ltv":53.05,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"117","username":"garrett_watts","deal_group":"Leveraged","date":"2026-04-30","rate":7475,"views":324261,"cpm":23.05,"proj_d180":91.7,"stab_ltv":74.98,"d21_complete":true,"prev60":0,"prev120":1,"prev121":0},{"id":"118","username":"gerohanirias","deal_group":"Leveraged","date":"2026-04-30","rate":3162,"views":214573,"cpm":14.74,"proj_d180":7.4,"stab_ltv":53.49,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"119","username":"tysboogieman","deal_group":"Leveraged","date":"2026-05-01","rate":2300,"views":23767,"cpm":96.77,"proj_d180":1.6,"stab_ltv":56.4,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"120","username":"malindapanton","deal_group":"Leveraged","date":"2026-05-01","rate":2300,"views":64780,"cpm":35.5,"proj_d180":1.2,"stab_ltv":55.16,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"121","username":"hopescope","deal_group":"Whatnot","date":"2026-05-02","rate":70000,"views":3039173,"cpm":23.03,"proj_d180":877.1,"stab_ltv":72.35,"d21_complete":true,"prev60":3,"prev120":0,"prev121":7},{"id":"122","username":"purplecliffe","deal_group":"Whatnot","date":"2026-05-02","rate":3750,"views":346259,"cpm":10.83,"proj_d180":785.8,"stab_ltv":70.59,"d21_complete":true,"prev60":2,"prev120":0,"prev121":0},{"id":"123","username":"remindertext","deal_group":"Leveraged","date":"2026-05-04","rate":2875,"views":81940,"cpm":35.09,"proj_d180":83.2,"stab_ltv":58.71,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"124","username":"tylerbenderr","deal_group":"Leveraged","date":"2026-05-04","rate":3450,"views":100511,"cpm":34.32,"proj_d180":2.5,"stab_ltv":54.88,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"125","username":"pokedex_fillers","deal_group":"Leveraged","date":"2026-05-05","rate":4025,"views":609898,"cpm":6.6,"proj_d180":11.0,"stab_ltv":52.83,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"126","username":"lolpodcast","deal_group":"Leveraged","date":"2026-05-06","rate":5750,"views":328651,"cpm":17.5,"proj_d180":5.5,"stab_ltv":53.31,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"127","username":"jcook2jiggy","deal_group":"Leveraged","date":"2026-05-06","rate":2875,"views":81174,"cpm":35.42,"proj_d180":1.2,"stab_ltv":54.7,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"128","username":"jackpembrook","deal_group":"Whatnot","date":"2026-05-06","rate":26000,"views":1453207,"cpm":17.89,"proj_d180":287.8,"stab_ltv":35.55,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"129","username":"stephaniehar91033","deal_group":"Leveraged","date":"2026-05-07","rate":9200,"views":371043,"cpm":24.79,"proj_d180":26.3,"stab_ltv":109.93,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"130","username":"alondradessy","deal_group":"Leveraged","date":"2026-05-07","rate":4600,"views":83085,"cpm":55.36,"proj_d180":7.4,"stab_ltv":54.16,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"131","username":"tednivison","deal_group":"Leveraged","date":"2026-05-07","rate":11500,"views":345500,"cpm":33.29,"proj_d180":41.1,"stab_ltv":48.23,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"132","username":"jolly_brits","deal_group":"Leveraged","date":"2026-05-08","rate":25300,"views":857053,"cpm":29.52,"proj_d180":11.0,"stab_ltv":56.02,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"133","username":"hannahbayles","deal_group":"Leveraged","date":"2026-05-08","rate":3450,"views":52334,"cpm":65.92,"proj_d180":3.7,"stab_ltv":53.6,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"134","username":"andrewlowe","deal_group":"Leveraged","date":"2026-05-09","rate":5175,"views":72852,"cpm":71.03,"proj_d180":23.3,"stab_ltv":52.12,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"135","username":"mottadanny13","deal_group":"Leveraged","date":"2026-05-09","rate":5750,"views":268361,"cpm":21.43,"proj_d180":49.1,"stab_ltv":61.0,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"136","username":"sonic3andknuckles","deal_group":"Leveraged","date":"2026-05-09","rate":2875,"views":107953,"cpm":26.63,"proj_d180":10.4,"stab_ltv":61.88,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"137","username":"dylanhuynhyt","deal_group":"Whatnot","date":"2026-05-10","rate":26000,"views":2557479,"cpm":10.17,"proj_d180":944.0,"stab_ltv":78.16,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"138","username":"westenchamplin","deal_group":"Whatnot","date":"2026-05-10","rate":36000,"views":1651158,"cpm":21.8,"proj_d180":620.6,"stab_ltv":65.1,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"139","username":"webberjillian","deal_group":"Leveraged","date":"2026-05-10","rate":4600,"views":22642,"cpm":203.16,"proj_d180":42.7,"stab_ltv":55.18,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"140","username":"laplatica","deal_group":"Leveraged","date":"2026-05-11","rate":2875,"views":52361,"cpm":54.91,"proj_d180":6.1,"stab_ltv":66.25,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"141","username":"sambuchayt","deal_group":"Whatnot","date":"2026-05-11","rate":21000,"views":1225278,"cpm":17.14,"proj_d180":370.7,"stab_ltv":40.76,"d21_complete":true,"prev60":2,"prev120":2,"prev121":3},{"id":"142","username":"glamourddive","deal_group":"Leveraged","date":"2026-05-11","rate":2300,"views":139874,"cpm":16.44,"proj_d180":64.9,"stab_ltv":61.48,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"143","username":"softdrinktv","deal_group":"Leveraged","date":"2026-05-11","rate":1150,"views":95810,"cpm":12.0,"proj_d180":3.7,"stab_ltv":54.76,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"144","username":"logandaza","deal_group":"Leveraged","date":"2026-05-13","rate":2300,"views":116664,"cpm":19.71,"proj_d180":2.5,"stab_ltv":54.59,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"145","username":"purplecliffe","deal_group":"Whatnot","date":"2026-05-13","rate":3750,"views":171299,"cpm":21.89,"proj_d180":806.3,"stab_ltv":64.81,"d21_complete":true,"prev60":3,"prev120":0,"prev121":0},{"id":"146","username":"andrewflair","deal_group":"Whatnot","date":"2026-05-14","rate":10000,"views":203502,"cpm":49.14,"proj_d180":249.4,"stab_ltv":55.62,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"147","username":"flyingwheels","deal_group":"Leveraged","date":"2026-05-14","rate":1380,"views":89761,"cpm":15.37,"proj_d180":22.1,"stab_ltv":80.86,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"148","username":"raxxanterax","deal_group":"Leveraged","date":"2026-05-15","rate":2070,"views":98589,"cpm":21.0,"proj_d180":2.5,"stab_ltv":54.15,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"149","username":"davidddobrik","deal_group":"Leveraged","date":"2026-05-15","rate":143750,"views":3113372,"cpm":46.17,"proj_d180":377.0,"stab_ltv":99.28,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"150","username":"vanwives","deal_group":"Leveraged","date":"2026-05-16","rate":21850,"views":465082,"cpm":46.98,"proj_d180":16.5,"stab_ltv":71.87,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"151","username":"lisigerman","deal_group":"Leveraged","date":"2026-05-16","rate":8050,"views":372866,"cpm":21.59,"proj_d180":69.4,"stab_ltv":52.22,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"152","username":"caddicarus","deal_group":"Leveraged","date":"2026-05-16","rate":31050,"views":933992,"cpm":33.24,"proj_d180":85.1,"stab_ltv":71.57,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"153","username":"xanderyikes","deal_group":"Whatnot","date":"2026-05-16","rate":16000,"views":1612418,"cpm":9.92,"proj_d180":355.2,"stab_ltv":34.1,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"154","username":"esim3400","deal_group":"Leveraged","date":"2026-05-16","rate":9200,"views":949082,"cpm":9.69,"proj_d180":22.0,"stab_ltv":80.11,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"155","username":"cameronjoh94263","deal_group":"Leveraged","date":"2026-05-17","rate":4025,"views":91030,"cpm":44.22,"proj_d180":17.0,"stab_ltv":81.43,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"156","username":"addiebowley","deal_group":"Whatnot","date":"2026-05-17","rate":13000,"views":1667950,"cpm":7.79,"proj_d180":446.1,"stab_ltv":39.75,"d21_complete":true,"prev60":0,"prev120":3,"prev121":1},{"id":"157","username":"joeybart","deal_group":"Leveraged","date":"2026-05-17","rate":20700,"views":2349524,"cpm":8.81,"proj_d180":566.6,"stab_ltv":53.06,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"158","username":"trewcrew","deal_group":"Leveraged","date":"2026-05-18","rate":3162,"views":125243,"cpm":25.25,"proj_d180":6.7,"stab_ltv":52.72,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"159","username":"gavincarlsonn","deal_group":"Leveraged","date":"2026-05-19","rate":5750,"views":299051,"cpm":19.23,"proj_d180":25.0,"stab_ltv":96.12,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"160","username":"athenapyoutube","deal_group":"Leveraged","date":"2026-05-19","rate":4025,"views":73138,"cpm":55.03,"proj_d180":10.4,"stab_ltv":53.84,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"161","username":"trishp88","deal_group":"Leveraged","date":"2026-05-19","rate":16819,"views":317171,"cpm":53.03,"proj_d180":16.0,"stab_ltv":101.04,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"162","username":"bkleaan","deal_group":"Leveraged","date":"2026-05-19","rate":5750,"views":403441,"cpm":14.25,"proj_d180":53.4,"stab_ltv":48.94,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"163","username":"mmg","deal_group":"Leveraged","date":"2026-05-19","rate":13800,"views":200835,"cpm":68.71,"proj_d180":175.4,"stab_ltv":118.96,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"164","username":"doitonadime","deal_group":"Leveraged","date":"2026-05-19","rate":10350,"views":225576,"cpm":45.88,"proj_d180":38.4,"stab_ltv":99.47,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"165","username":"kaed98","deal_group":"Leveraged","date":"2026-05-20","rate":9775,"views":459312,"cpm":21.28,"proj_d180":42.1,"stab_ltv":82.8,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"166","username":"aaroncrafty","deal_group":"Leveraged","date":"2026-05-20","rate":3220,"views":89675,"cpm":35.91,"proj_d180":4.9,"stab_ltv":55.12,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"167","username":"casuallycomicsgirl","deal_group":"Leveraged","date":"2026-05-20","rate":1150,"views":36139,"cpm":31.82,"proj_d180":4.3,"stab_ltv":54.11,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"168","username":"dzeeff","deal_group":"Leveraged","date":"2026-05-20","rate":1150,"views":112300,"cpm":10.24,"proj_d180":22.0,"stab_ltv":53.87,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"169","username":"trishp88","deal_group":"Leveraged","date":"2026-05-21","rate":16819,"views":297937,"cpm":56.45,"proj_d180":14.4,"stab_ltv":101.04,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"170","username":"ayofishing","deal_group":"Leveraged","date":"2026-05-21","rate":10350,"views":559074,"cpm":18.51,"proj_d180":49.0,"stab_ltv":75.83,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"171","username":"korzemba","deal_group":"Leveraged","date":"2026-05-21","rate":2300,"views":360979,"cpm":6.37,"proj_d180":1.8,"stab_ltv":54.61,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"172","username":"trentandallie","deal_group":"Leveraged","date":"2026-05-22","rate":9200,"views":129005,"cpm":71.32,"proj_d180":12.9,"stab_ltv":54.17,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"173","username":"sickos","deal_group":"Leveraged","date":"2026-05-22","rate":11500,"views":325062,"cpm":35.38,"proj_d180":59.7,"stab_ltv":48.46,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"174","username":"bikesandbeards","deal_group":"Leveraged","date":"2026-05-22","rate":18400,"views":570879,"cpm":32.23,"proj_d180":20.8,"stab_ltv":55.0,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"175","username":"flyingwheels","deal_group":"Leveraged","date":"2026-05-22","rate":1200,"views":40068,"cpm":29.95,"proj_d180":19.6,"stab_ltv":71.3,"d21_complete":true,"prev60":2,"prev120":0,"prev121":0},{"id":"176","username":"tukibirdd","deal_group":"Leveraged","date":"2026-05-22","rate":4025,"views":266946,"cpm":15.08,"proj_d180":170.1,"stab_ltv":40.14,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"177","username":"yeptheboys","deal_group":"Leveraged","date":"2026-05-23","rate":24150,"views":827601,"cpm":29.18,"proj_d180":186.9,"stab_ltv":83.08,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"178","username":"avgn","deal_group":"Leveraged","date":"2026-05-23","rate":5750,"views":144899,"cpm":39.68,"proj_d180":9.8,"stab_ltv":51.94,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"179","username":"spitbrix","deal_group":"Leveraged","date":"2026-05-23","rate":3680,"views":63696,"cpm":57.77,"proj_d180":11.6,"stab_ltv":63.02,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"180","username":"stevenschapiro","deal_group":"Whatnot","date":"2026-05-23","rate":22000,"views":1651785,"cpm":13.32,"proj_d180":305.1,"stab_ltv":55.57,"d21_complete":true,"prev60":2,"prev120":1,"prev121":0},{"id":"181","username":"mrsantizap","deal_group":"Leveraged","date":"2026-05-24","rate":1150,"views":77780,"cpm":14.79,"proj_d180":11.5,"stab_ltv":58.44,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"182","username":"scottkress","deal_group":"Leveraged","date":"2026-05-24","rate":17538,"views":559544,"cpm":31.34,"proj_d180":23.8,"stab_ltv":49.2,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"183","username":"imbrandonfarris","deal_group":"Leveraged","date":"2026-05-24","rate":14375,"views":208939,"cpm":68.8,"proj_d180":315.5,"stab_ltv":60.4,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"184","username":"infinitebitstv","deal_group":"Leveraged","date":"2026-05-24","rate":11500,"views":771965,"cpm":14.9,"proj_d180":18.4,"stab_ltv":61.29,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"185","username":"maxthemeatguy","deal_group":"Whatnot","date":"2026-05-24","rate":34500,"views":1962035,"cpm":17.58,"proj_d180":429.7,"stab_ltv":44.92,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"186","username":"nazmargarita","deal_group":"Leveraged","date":"2026-05-24","rate":2875,"views":17203,"cpm":167.12,"proj_d180":1.2,"stab_ltv":56.11,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"187","username":"danandphil","deal_group":"Leveraged","date":"2026-05-25","rate":18975,"views":370701,"cpm":51.19,"proj_d180":88.3,"stab_ltv":50.45,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"188","username":"trixiemattel","deal_group":"Leveraged","date":"2026-05-25","rate":14950,"views":287548,"cpm":51.99,"proj_d180":43.4,"stab_ltv":59.65,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"189","username":"nicogri52286","deal_group":"Leveraged","date":"2026-05-26","rate":25875,"views":432605,"cpm":59.81,"proj_d180":19.6,"stab_ltv":50.31,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"190","username":"andykingnyc","deal_group":"Leveraged","date":"2026-05-27","rate":5750,"views":204084,"cpm":28.17,"proj_d180":42.2,"stab_ltv":58.44,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"191","username":"bennysoliven","deal_group":"Leveraged","date":"2026-05-27","rate":4025,"views":149789,"cpm":26.87,"proj_d180":5.5,"stab_ltv":56.65,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"192","username":"prietohunters","deal_group":"Leveraged","date":"2026-05-27","rate":1200,"views":21828,"cpm":54.98,"proj_d180":6.7,"stab_ltv":70.21,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"193","username":"turndownforwalt","deal_group":"Leveraged","date":"2026-05-27","rate":2875,"views":310233,"cpm":9.27,"proj_d180":2.5,"stab_ltv":55.58,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"194","username":"brookesharks","deal_group":"Leveraged","date":"2026-05-28","rate":9200,"views":1064643,"cpm":8.64,"proj_d180":140.8,"stab_ltv":68.87,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"195","username":"besteverfoodreviewshow","deal_group":"Whatnot","date":"2026-05-29","rate":24000,"views":1350859,"cpm":17.77,"proj_d180":140.1,"stab_ltv":55.77,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"196","username":"kfoltyn","deal_group":"Leveraged","date":"2026-05-29","rate":20700,"views":965283,"cpm":21.44,"proj_d180":11.0,"stab_ltv":52.48,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"197","username":"mlwwiffleball","deal_group":"Leveraged","date":"2026-05-29","rate":2300,"views":61359,"cpm":37.48,"proj_d180":5.5,"stab_ltv":61.9,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"198","username":"garrett_watts","deal_group":"Leveraged","date":"2026-05-29","rate":7475,"views":174864,"cpm":42.75,"proj_d180":93.6,"stab_ltv":57.65,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"199","username":"abdsid12","deal_group":"Leveraged","date":"2026-05-29","rate":4000,"views":241039,"cpm":16.59,"proj_d180":1.2,"stab_ltv":54.59,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"200","username":"brenttv","deal_group":"Leveraged","date":"2026-05-29","rate":7475,"views":190023,"cpm":39.34,"proj_d180":2.4,"stab_ltv":54.37,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"201","username":"zacm13126","deal_group":"Leveraged","date":"2026-05-29","rate":8625,"views":625743,"cpm":13.78,"proj_d180":32.5,"stab_ltv":52.54,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"202","username":"chloeroseart","deal_group":"Leveraged","date":"2026-05-29","rate":3450,"views":113113,"cpm":30.5,"proj_d180":11.6,"stab_ltv":55.26,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"203","username":"troyoboyo17","deal_group":"Leveraged","date":"2026-05-30","rate":2875,"views":101370,"cpm":28.36,"proj_d180":11.6,"stab_ltv":53.22,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"204","username":"harajukuaddy","deal_group":"Leveraged","date":"2026-05-30","rate":4025,"views":82387,"cpm":48.85,"proj_d180":25.1,"stab_ltv":54.88,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"205","username":"cameronfrostt","deal_group":"Leveraged","date":"2026-05-30","rate":14950,"views":495596,"cpm":30.17,"proj_d180":58.9,"stab_ltv":71.62,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"206","username":"seaniedew","deal_group":"Leveraged","date":"2026-05-30","rate":14375,"views":778858,"cpm":18.46,"proj_d180":41.1,"stab_ltv":51.18,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"207","username":"sros3","deal_group":"Leveraged","date":"2026-05-30","rate":3450,"views":99929,"cpm":34.52,"proj_d180":5.5,"stab_ltv":56.64,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"208","username":"thejrose11","deal_group":"Leveraged","date":"2026-05-30","rate":2300,"views":119298,"cpm":19.28,"proj_d180":7.3,"stab_ltv":56.4,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"209","username":"purplecliffe","deal_group":"Whatnot","date":"2026-05-30","rate":3750,"views":192406,"cpm":19.49,"proj_d180":454.2,"stab_ltv":54.17,"d21_complete":true,"prev60":2,"prev120":2,"prev121":0},{"id":"210","username":"kingimari","deal_group":"Leveraged","date":"2026-05-30","rate":2250,"views":65572,"cpm":34.31,"proj_d180":10.4,"stab_ltv":53.15,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"211","username":"chondigital","deal_group":"Leveraged","date":"2026-05-30","rate":1650,"views":23579,"cpm":69.98,"proj_d180":3.7,"stab_ltv":55.46,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"212","username":"nerdecrafter","deal_group":"Leveraged","date":"2026-05-31","rate":3450,"views":122222,"cpm":28.23,"proj_d180":19.8,"stab_ltv":56.81,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"213","username":"imamole","deal_group":"Leveraged","date":"2026-05-31","rate":1725,"views":150015,"cpm":11.5,"proj_d180":11.0,"stab_ltv":54.8,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"214","username":"burd69","deal_group":"Leveraged","date":"2026-05-31","rate":2415,"views":106318,"cpm":22.71,"proj_d180":2.5,"stab_ltv":54.95,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"215","username":"replaymode","deal_group":"Leveraged","date":"2026-05-31","rate":2070,"views":71560,"cpm":28.93,"proj_d180":11.0,"stab_ltv":53.36,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"216","username":"sandeeyaw","deal_group":"Leveraged","date":"2026-05-31","rate":2128,"views":35929,"cpm":59.21,"proj_d180":15.6,"stab_ltv":56.81,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"217","username":"ardethayt","deal_group":"Leveraged","date":"2026-05-31","rate":3450,"views":49119,"cpm":70.24,"proj_d180":7.4,"stab_ltv":53.45,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"218","username":"socksirl","deal_group":"Leveraged","date":"2026-05-31","rate":92000,"views":5562217,"cpm":16.54,"proj_d180":71.7,"stab_ltv":55.97,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"219","username":"swishout","deal_group":"Leveraged","date":"2026-05-31","rate":1725,"views":278863,"cpm":6.19,"proj_d180":3.7,"stab_ltv":55.41,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"220","username":"bigmitch26","deal_group":"Leveraged","date":"2026-05-31","rate":3105,"views":132680,"cpm":23.4,"proj_d180":51.5,"stab_ltv":67.36,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"221","username":"tilvacuumdouspart","deal_group":"Leveraged","date":"2026-05-31","rate":3162,"views":27562,"cpm":114.74,"proj_d180":3.6,"stab_ltv":57.16,"d21_complete":true,"prev60":1,"prev120":1,"prev121":0},{"id":"222","username":"laplatica","deal_group":"Leveraged","date":"2026-06-01","rate":2812,"views":28669,"cpm":98.1,"proj_d180":3.3,"stab_ltv":54.12,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"223","username":"tanamongeau","deal_group":"Leveraged","date":"2026-06-01","rate":18000,"views":174789,"cpm":102.98,"proj_d180":22.6,"stab_ltv":56.15,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"224","username":"mattspears","deal_group":"Whatnot","date":"2026-06-01","rate":16000,"views":4086934,"cpm":3.91,"proj_d180":409.4,"stab_ltv":53.84,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"225","username":"peytonhardin","deal_group":"Leveraged","date":"2026-06-01","rate":7650,"views":219456,"cpm":34.86,"proj_d180":46.5,"stab_ltv":58.01,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"226","username":"norollsbarred","deal_group":"Leveraged","date":"2026-06-02","rate":2025,"views":81501,"cpm":24.85,"proj_d180":6.1,"stab_ltv":52.65,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"227","username":"dharmannstudios","deal_group":"Leveraged","date":"2026-06-04","rate":15750,"views":423900,"cpm":37.15,"proj_d180":2.4,"stab_ltv":54.67,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"228","username":"cinemasins","deal_group":"Leveraged","date":"2026-06-04","rate":5625,"views":171234,"cpm":32.85,"proj_d180":2.5,"stab_ltv":54.71,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"229","username":"kurtisconner","deal_group":"Leveraged","date":"2026-06-05","rate":112500,"views":2396141,"cpm":46.95,"proj_d180":646.2,"stab_ltv":50.43,"d21_complete":true,"prev60":1,"prev120":4,"prev121":0},{"id":"230","username":"hunterwilliams","deal_group":"Leveraged","date":"2026-06-05","rate":22500,"views":1274452,"cpm":17.65,"proj_d180":165.6,"stab_ltv":50.18,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"231","username":"gavingone","deal_group":"Leveraged","date":"2026-06-06","rate":984,"views":14390,"cpm":68.41,"proj_d180":1.2,"stab_ltv":54.82,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"232","username":"thetonioguajardo","deal_group":"Whatnot","date":"2026-06-06","rate":23500,"views":422394,"cpm":55.64,"proj_d180":172.2,"stab_ltv":63.43,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"233","username":"crispy","deal_group":"Whatnot","date":"2026-06-07","rate":8833,"views":443832,"cpm":19.9,"proj_d180":1150.6,"stab_ltv":40.26,"d21_complete":true,"prev60":1,"prev120":1,"prev121":1},{"id":"234","username":"brandonjordan1024","deal_group":"Leveraged","date":"2026-06-07","rate":3375,"views":124469,"cpm":27.12,"proj_d180":40.8,"stab_ltv":57.1,"d21_complete":true,"prev60":0,"prev120":0,"prev121":0},{"id":"235","username":"frogbaiter","deal_group":"Leveraged","date":"2026-06-08","rate":45000,"views":2199132,"cpm":20.46,"proj_d180":169.1,"stab_ltv":77.54,"d21_complete":true,"prev60":1,"prev120":0,"prev121":0},{"id":"236","username":"propdepartment","deal_group":"Whatnot","date":"2026-06-09","rate":5500,"views":345020,"cpm":15.94,"proj_d180":143.9,"stab_ltv":53.04,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"237","username":"skittlerampage","deal_group":"Leveraged","date":"2026-06-09","rate":1631,"views":7091,"cpm":230.05,"proj_d180":28.8,"stab_ltv":51.28,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"238","username":"flyingwheels","deal_group":"Leveraged","date":"2026-06-09","rate":281,"views":40000,"cpm":7.03,"proj_d180":15.9,"stab_ltv":56.07,"d21_complete":false,"prev60":3,"prev120":0,"prev121":0},{"id":"239","username":"flyingwheels","deal_group":"Leveraged","date":"2026-06-09","rate":1350,"views":53976,"cpm":25.01,"proj_d180":15.9,"stab_ltv":56.07,"d21_complete":false,"prev60":3,"prev120":0,"prev121":0},{"id":"240","username":"allyduhrey","deal_group":"Leveraged","date":"2026-06-10","rate":11250,"views":178862,"cpm":62.9,"proj_d180":118.0,"stab_ltv":50.82,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"241","username":"meatcanyon","deal_group":"Leveraged","date":"2026-06-10","rate":19125,"views":1296540,"cpm":14.75,"proj_d180":173.9,"stab_ltv":76.91,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"242","username":"joshtko","deal_group":"Leveraged","date":"2026-06-11","rate":1688,"views":38307,"cpm":44.05,"proj_d180":5.1,"stab_ltv":55.37,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"243","username":"adamrayokay","deal_group":"Leveraged","date":"2026-06-11","rate":7875,"views":171484,"cpm":45.92,"proj_d180":41.8,"stab_ltv":63.3,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"244","username":"sloanhooks","deal_group":"Leveraged","date":"2026-06-11","rate":5625,"views":159193,"cpm":35.33,"proj_d180":1.9,"stab_ltv":54.53,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"245","username":"zenithyt","deal_group":"Leveraged","date":"2026-06-12","rate":3375,"views":1060561,"cpm":3.18,"proj_d180":50.5,"stab_ltv":50.59,"d21_complete":false,"prev60":0,"prev120":1,"prev121":0},{"id":"246","username":"dontetheprofessor","deal_group":"Leveraged","date":"2026-06-12","rate":1125,"views":79279,"cpm":14.19,"proj_d180":1.3,"stab_ltv":55.28,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"247","username":"crispystavern","deal_group":"Leveraged","date":"2026-06-12","rate":1125,"views":44637,"cpm":25.2,"proj_d180":8.4,"stab_ltv":54.88,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"248","username":"nerdecrafter","deal_group":"Leveraged","date":"2026-06-12","rate":3375,"views":123301,"cpm":27.37,"proj_d180":17.6,"stab_ltv":54.99,"d21_complete":false,"prev60":1,"prev120":2,"prev121":0},{"id":"249","username":"therealbeardedmechanic","deal_group":"Leveraged","date":"2026-06-13","rate":8438,"views":139026,"cpm":60.69,"proj_d180":20.4,"stab_ltv":53.81,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"250","username":"allietricaso","deal_group":"Leveraged","date":"2026-06-13","rate":2250,"views":621925,"cpm":3.62,"proj_d180":63.7,"stab_ltv":49.44,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"251","username":"addiebowley","deal_group":"Whatnot","date":"2026-06-13","rate":13000,"views":1155108,"cpm":11.25,"proj_d180":620.4,"stab_ltv":49.67,"d21_complete":false,"prev60":1,"prev120":1,"prev121":3},{"id":"252","username":"rrrawlings","deal_group":"Leveraged","date":"2026-06-13","rate":10125,"views":205978,"cpm":49.16,"proj_d180":9.2,"stab_ltv":59.03,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"253","username":"wazminator","deal_group":"Leveraged","date":"2026-06-13","rate":9000,"views":114154,"cpm":78.84,"proj_d180":8.6,"stab_ltv":53.48,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"254","username":"hopescope","deal_group":"Whatnot","date":"2026-06-13","rate":70000,"views":1828145,"cpm":38.29,"proj_d180":1419.2,"stab_ltv":58.66,"d21_complete":false,"prev60":2,"prev120":2,"prev121":7},{"id":"255","username":"nazmargarita","deal_group":"Leveraged","date":"2026-06-14","rate":2812,"views":63528,"cpm":44.27,"proj_d180":1.2,"stab_ltv":56.11,"d21_complete":false,"prev60":1,"prev120":0,"prev121":0},{"id":"256","username":"larray1","deal_group":"Leveraged","date":"2026-06-14","rate":22500,"views":763107,"cpm":29.48,"proj_d180":55.3,"stab_ltv":51.41,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"257","username":"livbev","deal_group":"Leveraged","date":"2026-06-15","rate":6188,"views":106988,"cpm":57.83,"proj_d180":8.1,"stab_ltv":53.64,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"258","username":"glamourddive","deal_group":"Leveraged","date":"2026-06-15","rate":2138,"views":40622,"cpm":52.62,"proj_d180":33.3,"stab_ltv":58.81,"d21_complete":false,"prev60":1,"prev120":0,"prev121":0},{"id":"259","username":"jeffrossen","deal_group":"Leveraged","date":"2026-06-15","rate":5625,"views":230084,"cpm":24.45,"proj_d180":31.2,"stab_ltv":73.96,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"260","username":"sambuchayt","deal_group":"Whatnot","date":"2026-06-16","rate":21000,"views":1405457,"cpm":14.94,"proj_d180":784.6,"stab_ltv":43.5,"d21_complete":false,"prev60":1,"prev120":2,"prev121":5},{"id":"261","username":"rylandadams","deal_group":"Leveraged","date":"2026-06-16","rate":19125,"views":395265,"cpm":48.39,"proj_d180":78.3,"stab_ltv":63.75,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"262","username":"dzeeff","deal_group":"Leveraged","date":"2026-06-17","rate":1125,"views":98188,"cpm":11.46,"proj_d180":14.4,"stab_ltv":53.42,"d21_complete":false,"prev60":1,"prev120":1,"prev121":0},{"id":"263","username":"b942026","deal_group":"Leveraged","date":"2026-06-17","rate":15750,"views":316579,"cpm":49.75,"proj_d180":77.0,"stab_ltv":49.5,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"264","username":"jonkerlin","deal_group":"Leveraged","date":"2026-06-17","rate":1800,"views":43814,"cpm":41.08,"proj_d180":2.8,"stab_ltv":54.31,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"265","username":"shadypenguinn","deal_group":"Leveraged","date":"2026-06-18","rate":3600,"views":149639,"cpm":24.06,"proj_d180":21.5,"stab_ltv":54.96,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"266","username":"ghoulboys","deal_group":"Leveraged","date":"2026-06-18","rate":14625,"views":599617,"cpm":24.39,"proj_d180":47.4,"stab_ltv":62.42,"d21_complete":false,"prev60":0,"prev120":2,"prev121":0},{"id":"267","username":"wnycards","deal_group":"Leveraged","date":"2026-06-18","rate":584,"views":13867,"cpm":42.15,"proj_d180":45.7,"stab_ltv":83.97,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"268","username":"jaycote7","deal_group":"Leveraged","date":"2026-06-18","rate":2812,"views":310101,"cpm":9.07,"proj_d180":13.8,"stab_ltv":57.96,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"269","username":"tjhuntofficial","deal_group":"Leveraged","date":"2026-06-18","rate":6750,"views":213086,"cpm":31.68,"proj_d180":66.1,"stab_ltv":62.55,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"270","username":"pableezi","deal_group":"Leveraged","date":"2026-06-19","rate":3375,"views":132881,"cpm":25.4,"proj_d180":15.4,"stab_ltv":54.99,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"271","username":"karkatsg","deal_group":"Leveraged","date":"2026-06-19","rate":1012,"views":28340,"cpm":35.73,"proj_d180":1.5,"stab_ltv":54.82,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"272","username":"grindhardplumbingco","deal_group":"Leveraged","date":"2026-06-19","rate":21375,"views":545951,"cpm":39.15,"proj_d180":135.8,"stab_ltv":85.63,"d21_complete":false,"prev60":1,"prev120":0,"prev121":0},{"id":"273","username":"cameronjoh94263","deal_group":"Leveraged","date":"2026-06-19","rate":3938,"views":268970,"cpm":14.64,"proj_d180":74.0,"stab_ltv":106.25,"d21_complete":false,"prev60":1,"prev120":1,"prev121":0},{"id":"274","username":"miamaples","deal_group":"Whatnot","date":"2026-06-19","rate":45500,"views":932526,"cpm":48.79,"proj_d180":588.6,"stab_ltv":55.47,"d21_complete":false,"prev60":0,"prev120":2,"prev121":1},{"id":"275","username":"groovygavin","deal_group":"Leveraged","date":"2026-06-19","rate":33750,"views":3070548,"cpm":10.99,"proj_d180":24.6,"stab_ltv":51.82,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"276","username":"justtkass","deal_group":"Leveraged","date":"2026-06-20","rate":39375,"views":1687581,"cpm":23.33,"proj_d180":127.2,"stab_ltv":59.46,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"277","username":"skittlerampage","deal_group":"Leveraged","date":"2026-06-20","rate":1631,"views":7384,"cpm":220.92,"proj_d180":10.3,"stab_ltv":53.07,"d21_complete":false,"prev60":1,"prev120":0,"prev121":0},{"id":"278","username":"oversteeroriginals","deal_group":"Leveraged","date":"2026-06-20","rate":7031,"views":14214,"cpm":494.67,"proj_d180":3.3,"stab_ltv":56.82,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"279","username":"wnycards","deal_group":"Leveraged","date":"2026-06-20","rate":584,"views":13947,"cpm":41.9,"proj_d180":39.8,"stab_ltv":84.48,"d21_complete":false,"prev60":1,"prev120":0,"prev121":0},{"id":"280","username":"actuallyjose","deal_group":"Leveraged","date":"2026-06-20","rate":2250,"views":36286,"cpm":62.01,"proj_d180":3.3,"stab_ltv":55.2,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"281","username":"mattsoffroadrecovery","deal_group":"Leveraged","date":"2026-06-21","rate":19688,"views":501386,"cpm":39.27,"proj_d180":118.3,"stab_ltv":172.39,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"282","username":"bama_bass","deal_group":"Leveraged","date":"2026-06-21","rate":12656,"views":223347,"cpm":56.67,"proj_d180":92.7,"stab_ltv":75.32,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"283","username":"wnycards","deal_group":"Leveraged","date":"2026-06-21","rate":584,"views":14099,"cpm":41.45,"proj_d180":35.5,"stab_ltv":84.57,"d21_complete":false,"prev60":2,"prev120":0,"prev121":0},{"id":"284","username":"trishp88","deal_group":"Leveraged","date":"2026-06-22","rate":16453,"views":234541,"cpm":70.15,"proj_d180":2.8,"stab_ltv":54.89,"d21_complete":false,"prev60":2,"prev120":0,"prev121":0},{"id":"285","username":"wnycards","deal_group":"Leveraged","date":"2026-06-22","rate":584,"views":10930,"cpm":53.47,"proj_d180":29.1,"stab_ltv":83.99,"d21_complete":false,"prev60":3,"prev120":0,"prev121":0},{"id":"286","username":"sydneezora","deal_group":"Leveraged","date":"2026-06-23","rate":2812,"views":87406,"cpm":32.18,"proj_d180":15.5,"stab_ltv":53.77,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"287","username":"am_hoops","deal_group":"Leveraged","date":"2026-06-23","rate":3375,"views":270865,"cpm":12.46,"proj_d180":14.0,"stab_ltv":53.75,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"288","username":"yoboypizza","deal_group":"Leveraged","date":"2026-06-23","rate":4500,"views":78228,"cpm":57.52,"proj_d180":69.2,"stab_ltv":49.93,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"289","username":"wnycards","deal_group":"Leveraged","date":"2026-06-23","rate":584,"views":9708,"cpm":60.2,"proj_d180":32.8,"stab_ltv":83.99,"d21_complete":false,"prev60":4,"prev120":0,"prev121":0},{"id":"290","username":"next22chapter","deal_group":"Leveraged","date":"2026-06-23","rate":4500,"views":86327,"cpm":52.13,"proj_d180":4.0,"stab_ltv":55.12,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"291","username":"filmcooper","deal_group":"Leveraged","date":"2026-06-24","rate":20250,"views":315263,"cpm":64.23,"proj_d180":25.0,"stab_ltv":56.56,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"292","username":"houndi2204","deal_group":"Leveraged","date":"2026-06-24","rate":675,"views":73530,"cpm":9.18,"proj_d180":9.3,"stab_ltv":54.54,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"293","username":"fazerug","deal_group":"Whatnot","date":"2026-06-24","rate":91000,"views":1903769,"cpm":47.8,"proj_d180":956.3,"stab_ltv":48.91,"d21_complete":false,"prev60":0,"prev120":0,"prev121":1},{"id":"294","username":"alexasunshine83","deal_group":"Leveraged","date":"2026-06-24","rate":2250,"views":11705,"cpm":192.23,"proj_d180":2.2,"stab_ltv":54.94,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"295","username":"girltalkseries","deal_group":"Leveraged","date":"2026-06-24","rate":5625,"views":153860,"cpm":36.56,"proj_d180":20.6,"stab_ltv":53.29,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"296","username":"elizabethgor75653","deal_group":"Leveraged","date":"2026-06-24","rate":1125,"views":13989,"cpm":80.42,"proj_d180":2.2,"stab_ltv":54.15,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"297","username":"wnycards","deal_group":"Leveraged","date":"2026-06-24","rate":584,"views":10008,"cpm":58.4,"proj_d180":33.5,"stab_ltv":81.69,"d21_complete":false,"prev60":5,"prev120":0,"prev121":0},{"id":"298","username":"jenna_phipps","deal_group":"Leveraged","date":"2026-06-24","rate":28125,"views":615021,"cpm":45.73,"proj_d180":31.5,"stab_ltv":57.29,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"299","username":"sturniolotriplets123","deal_group":"Leveraged","date":"2026-06-26","rate":16875,"views":210040,"cpm":80.34,"proj_d180":31.9,"stab_ltv":55.38,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"300","username":"williambro92459","deal_group":"Leveraged","date":"2026-06-26","rate":2588,"views":57695,"cpm":44.85,"proj_d180":5.1,"stab_ltv":54.43,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"301","username":"metaljesusrocks","deal_group":"Leveraged","date":"2026-06-26","rate":2812,"views":71306,"cpm":39.44,"proj_d180":18.6,"stab_ltv":53.3,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"302","username":"linkus77","deal_group":"Leveraged","date":"2026-06-26","rate":3375,"views":62860,"cpm":53.69,"proj_d180":3.8,"stab_ltv":56.11,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"303","username":"killdozer_tv","deal_group":"Leveraged","date":"2026-06-26","rate":20250,"views":354808,"cpm":57.07,"proj_d180":152.9,"stab_ltv":47.23,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"304","username":"newrockstars","deal_group":"Leveraged","date":"2026-06-26","rate":3938,"views":175843,"cpm":22.39,"proj_d180":7.0,"stab_ltv":53.0,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"305","username":"louisayy","deal_group":"Leveraged","date":"2026-06-26","rate":22500,"views":1100251,"cpm":20.45,"proj_d180":72.5,"stab_ltv":48.11,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"306","username":"krunq","deal_group":"Leveraged","date":"2026-06-27","rate":1688,"views":60158,"cpm":28.05,"proj_d180":8.2,"stab_ltv":52.88,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"307","username":"vanossgaming","deal_group":"Leveraged","date":"2026-06-27","rate":36000,"views":1018334,"cpm":35.35,"proj_d180":577.2,"stab_ltv":43.84,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"308","username":"prestonplayz","deal_group":"Leveraged","date":"2026-06-27","rate":39375,"views":406721,"cpm":96.81,"proj_d180":6.3,"stab_ltv":55.17,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"309","username":"kagethe_don","deal_group":"Leveraged","date":"2026-06-27","rate":4500,"views":55198,"cpm":81.52,"proj_d180":3.2,"stab_ltv":54.15,"d21_complete":false,"prev60":0,"prev120":0,"prev121":0},{"id":"310","username":"danielferri","deal_group":"Leveraged","date":"2026-06-28","rate":13500,"views":234358,"cpm":57.6,"proj_d180":5.9,"stab_ltv":53.92,"d21_complete":false,"prev60":0,"prev120":0,"prev121":1},{"id":"311","username":"flyingwheels","deal_group":"Leveraged","date":"2026-06-29","rate":1350,"views":40000,"cpm":33.75,"proj_d180":1.1,"stab_ltv":53.92,"d21_complete":false,"prev60":4,"prev120":1,"prev121":0},{"id":"312","username":"glamourddive","deal_group":"Leveraged","date":"2026-06-29","rate":2138,"views":70000,"cpm":30.54,"proj_d180":1.3,"stab_ltv":53.92,"d21_complete":false,"prev60":2,"prev120":0,"prev121":0}];
+
+// ── Helpers ───────────────────────────────────────────────────
+const fmt = (n, pre='$') => {
+  if (!isFinite(n) || isNaN(n)) return '—';
+  if (Math.abs(n) >= 1e6) return pre+(n/1e6).toFixed(1)+'M';
+  if (Math.abs(n) >= 1e3) return pre+(n/1e3).toFixed(0)+'k';
+  return pre+Math.round(n);
+};
+const fmtFull = n => isFinite(n) && !isNaN(n) ? '$'+Math.round(n).toLocaleString() : '—';
+const roasPill = r => {
+  if (r>=1.5) return `<span class="pill green">${r.toFixed(2)}x</span>`;
+  if (r>=0.9) return `<span class="pill yellow">${r.toFixed(2)}x</span>`;
+  return `<span class="pill red">${r.toFixed(2)}x</span>`;
+};
+window.currentSpot = null;
+const roasColor = r => r>=1.5?'#34d399':r>=0.9?'#fbbf24':'#f87171';
+
+function calcModel(rate, ftbs, ltv, p60=0, p120=0, p121=0) {
+  // ftbs = Projected D180 FTBs (baseline); sat further adjusts for future spots
+  const sat = Math.max(0.7, 1 - p60*0.1 - p120*0.05 - p121*0.01);
+  const proj180 = ftbs * sat;
+  const grossLtv = proj180 * ltv;
+  const projVal = proj180 * ltv;
+  const projCost = (proj180 * 1.05 * 15) + rate;
+  const cac = proj180 > 0 ? projCost / (proj180 * 1.5) : 0;
+  // PBP = (Projected CAC / Stabilized LTV) × 12 — matches sheet formula (X/R)*12
+  const pbp = ltv > 0 ? (cac / ltv) * 12 : Infinity;
+  const roas = rate > 0 ? grossLtv / rate : 0;
+  return { adj: proj180, proj180, grossLtv, projVal, projCost, pbp, cac, roas };
+}
+
+// ── Tabs ──────────────────────────────────────────────────────
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tabAvg').style.display = tab==='avg' ? '' : 'none';
+  document.getElementById('tabSpots').style.display = tab==='spots' ? '' : 'none';
+}
+
+// ── Creator benchmark buttons ─────────────────────────────────
+const grid = document.getElementById('benchmarkGrid');
+Object.entries(BENCHMARKS).forEach(([name, b]) => {
+  const roas = (b.avg_d180 * b.avg_ltv) / b.avg_rate;
+  const c = roasColor(roas);
+  const btn = document.createElement('button');
+  btn.className = 'creator-btn';
+  btn.innerHTML = `<div class="cname">${name}</div><div class="cmeta">${b.deal_group||'Unknown'}</div><div class="cbadge" style="background:${c}22;color:${c}">${roas.toFixed(1)}x · ${b.spots} spot${b.spots>1?'s':''}</div>`;
+  btn.onclick = () => {
+    document.querySelectorAll('.creator-btn,.spot-item').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('spotInfoBar').style.display='none'; setInputs(b.avg_rate, b.avg_d180, b.avg_ltv);
+  };
+  grid.appendChild(btn);
+});
+
+// ── Spot list ─────────────────────────────────────────────────
+function renderSpotList(filter='') {
+  const list = document.getElementById('spotList');
+  const fl = filter.toLowerCase();
+  const filtered = filter ? SPOTS.filter(s=>s.username.toLowerCase().includes(fl)) : SPOTS;
+  list.innerHTML = filtered.map(s => {
+    const roas = (s.proj_d180 * s.stab_ltv) / s.rate;
+    const c = roasColor(roas);
+    const partialTag = !s.d21_complete ? ' <span style="color:#94a3b8;font-size:9px">~est.</span>' : '';
+    // Compute inline PBP for the expand panel
+    const projCostS = (s.proj_d180*1.05*15)+s.rate;
+    const cacS = s.proj_d180>0 ? projCostS/(s.proj_d180*1.5) : 0;
+    const pbpS = s.stab_ltv>0 ? (cacS/s.stab_ltv)*12 : Infinity;
+    const pbpColorS = pbpS<20?'#34d399':pbpS<40?'#fbbf24':'#f87171';
+    return `<div class="spot-item" data-id="${s.id}">
+      <div style="display:flex;align-items:center" onclick="loadSpot('${s.id}',this.closest('.spot-item'))">
+        <div class="sl" style="flex:1;cursor:pointer">
+          <div class="sname">${s.username}${partialTag}</div>
+          <div class="sdate">${s.date} · <span style="color:${s.deal_group==='Whatnot'?'#6366f1':'#34d399'}">${s.deal_group}</span></div>
+          <div class="sdate" style="color:#475569">${s.views>0?(s.views/1000).toFixed(0)+'k views':'—'} · $${s.cpm>0?s.cpm:'—'} CPM</div>
+        </div>
+        <div class="sright">
+          <div class="srate">${fmt(s.rate)}</div>
+          <div class="sftbs" style="color:${c}">${roas.toFixed(1)}x ROAS</div>
+        </div>
+        <button class="expand-btn" id="expbtn-${s.id}" onclick="event.stopPropagation();toggleDetail('${s.id}')">▾</button>
+      </div>
+      <div class="spot-detail" id="detail-${s.id}">
+        <div class="sd-item"><div class="sd-label">PBP</div><div class="sd-val" style="color:${pbpColorS}">${isFinite(pbpS)?pbpS.toFixed(1)+'mo':'—'}</div></div>
+        <div class="sd-item"><div class="sd-label">ROAS</div><div class="sd-val" style="color:${c}">${roas.toFixed(2)}x</div></div>
+        <div class="sd-item"><div class="sd-label">Proj D180</div><div class="sd-val">${Math.round(s.proj_d180)}</div></div>
+        <div class="sd-item"><div class="sd-label">Stab LTV</div><div class="sd-val">$${s.stab_ltv.toFixed(0)}</div></div>
+        <div class="sd-item"><div class="sd-label">CAC</div><div class="sd-val">$${Math.round(cacS)}</div></div>
+        <div class="sd-item"><div class="sd-label">Views</div><div class="sd-val">${s.views>0?(s.views/1000).toFixed(0)+'k':'—'}</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+renderSpotList();
+
+function filterSpots() {
+  renderSpotList(document.getElementById('spotSearch').value);
+}
+
+function toggleDetail(id) {
+  const det = document.getElementById('detail-'+id);
+  const btn = document.getElementById('expbtn-'+id);
+  if (!det) return;
+  const open = det.classList.toggle('open');
+  btn.classList.toggle('open', open);
+}
+
+function loadSpot(id, el) {
+  const s = SPOTS.find(x=>x.id===id);
+  if (!s) return;
+  window.currentSpot = s;
+  document.querySelectorAll('.creator-btn,.spot-item').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active');
+  // Saturation already baked into proj_d180 — set to 0 so no double-penalty
+  document.getElementById('prev60').value = 0;
+  document.getElementById('prev120').value = 0;
+  document.getElementById('prev121').value = 0;
+  // Fill views from spot data
+  document.getElementById('views').value = s.views || 0;
+  // Show spot detail bar
+  const bar = document.getElementById('spotInfoBar');
+  bar.style.display = 'flex';
+  document.getElementById('siViews').textContent = s.views > 0 ? (s.views/1000).toFixed(0)+'k' : '—';
+  document.getElementById('siCpm').textContent = s.cpm > 0 ? '$'+s.cpm : '—';
+  document.getElementById('siStatus').textContent = s.d21_complete ? '✓ Complete' : '~ Estimated';
+  document.getElementById('siStatus').style.color = s.d21_complete ? '#34d399' : '#fbbf24';
+  // Pre-fill commission % and convert gross→net for the rate input
+  let netRate = s.rate;
+  if (s.deal_group === 'Leveraged') {
+    const pct = new Date(s.date) < new Date('2026-06-01') ? 15 : 12.5;
+    document.getElementById('commPctInput').value = pct;
+    netRate = s.rate * (1 - pct/100);
+  } else {
+    document.getElementById('commPctInput').value = '';
+  }
+  setInputs(netRate, s.proj_d180, s.stab_ltv);
+}
+
+function projectFromViews() {
+  const s = window.currentSpot;
+  if (!s || !s.views || !s.proj_d180) {
+    alert('Load a historical spot first — projection uses that creator\'s FTB/view rate.');
+    return;
+  }
+  const newViews = parseInt(document.getElementById('views').value) || 0;
+  if (newViews <= 0) { alert('Enter a views estimate first.'); return; }
+  const ftbPerView = s.proj_d180 / s.views;
+  document.getElementById('ftbs').value = Math.round(ftbPerView * newViews);
+  recalc();
+}
+
+function setInputs(rate, ftbs, ltv) {
+  document.getElementById('rate').value = Math.round(rate);
+  document.getElementById('ftbs').value = Math.round(ftbs);
+  document.getElementById('ltv').value = Math.round(ltv);
+  recalc();
+}
+
+// ── Benchmark table ───────────────────────────────────────────
+const tbody = document.getElementById('compBody');
+Object.entries(BENCHMARKS)
+  .sort((a,b)=>(b[1].avg_d180*b[1].avg_ltv/b[1].avg_rate)-(a[1].avg_d180*a[1].avg_ltv/a[1].avg_rate))
+  .forEach(([name,b])=>{
+    const roas=(b.avg_d180*b.avg_ltv)/b.avg_rate;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="font-weight:600;color:#e2e8f0">${name}</td><td style="color:${b.deal_group==='Whatnot'?'#6366f1':'#34d399'}">${b.deal_group||'—'}</td><td>${b.spots}</td><td>${fmt(b.avg_rate)}</td><td>$${b.avg_ltv}</td><td>${Math.round(b.avg_d180)}</td><td>${roasPill(roas)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+// ── FTB Accrual chart ─────────────────────────────────────────
+const ftbCtx = document.getElementById('ftbChart').getContext('2d');
+const ftbLabels = Array.from({length:182},(_,i)=>i-1);
+const ftbData = FTB_CURVE.map(v=>+(v*100).toFixed(2));
+const ftbChart = new Chart(ftbCtx,{
+  type:'line',
+  data:{
+    labels:ftbLabels,
+    datasets:[
+      {label:'Cum FTB %',data:ftbData,borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,0.08)',fill:true,tension:0.4,pointRadius:0,borderWidth:2},
+      {label:'D21',data:ftbLabels.map((_,i)=>i===22?ftbData[i]:null),backgroundColor:'#fbbf24',pointRadius:ftbLabels.map((_,i)=>i===22?5:0),showLine:false}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{backgroundColor:'#1e2230',borderColor:'#2d3748',borderWidth:1,callbacks:{title:i=>`Day ${i[0].label}`,label:i=>i.datasetIndex===0?` ${i.raw.toFixed(1)}% accrued`:null}}},
+    scales:{
+      x:{ticks:{color:'#475569',maxTicksLimit:9,font:{size:10}},grid:{color:'#1e2230'},title:{display:true,text:'Day',color:'#475569',font:{size:10}}},
+      y:{min:0,max:105,ticks:{color:'#475569',font:{size:10},callback:v=>v+'%'},grid:{color:'#2d3748'}}
+    }
+  }
+});
+
+// ── Sensitivity chart ─────────────────────────────────────────
+const sensCtx = document.getElementById('sensChart').getContext('2d');
+const sensChart = new Chart(sensCtx,{
+  type:'line',
+  data:{labels:[],datasets:[
+    {label:'ROAS',data:[],borderColor:'#6366f1',backgroundColor:'transparent',tension:0.3,pointRadius:0,borderWidth:2,yAxisID:'roas'},
+    {label:'PBP (months)',data:[],borderColor:'#f59e0b',backgroundColor:'transparent',tension:0.3,pointRadius:0,borderWidth:2,yAxisID:'pbp'},
+    {label:'Break-even (1× ROAS)',data:[],borderColor:'#34d399',borderDash:[4,3],borderWidth:1,pointRadius:0,tension:0,yAxisID:'roas'},
+  ]},
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    interaction:{mode:'index',intersect:false},
+    plugins:{
+      legend:{display:true,position:'top',labels:{color:'#94a3b8',font:{size:11},boxWidth:12,padding:12}},
+      tooltip:{backgroundColor:'#1e2230',borderColor:'#2d3748',borderWidth:1,
+        callbacks:{
+          title:i=>`Rate: $${Number(i[0].label).toLocaleString()}`,
+          label:i=>i.datasetIndex===0?` ROAS: ${i.raw.toFixed(2)}x`:i.datasetIndex===1?` PBP: ${i.raw.toFixed(1)} months`:null
+        }
+      }
+    },
+    scales:{
+      x:{ticks:{color:'#475569',maxTicksLimit:8,font:{size:10},callback:v=>'$'+Math.round(Number(v)/1000)+'k'},grid:{color:'#1e2230'}},
+      roas:{position:'left',ticks:{color:'#6366f1',font:{size:10},callback:v=>v.toFixed(1)+'×'},grid:{color:'#2d3748'},title:{display:true,text:'ROAS',color:'#6366f1',font:{size:10}}},
+      pbp:{position:'right',ticks:{color:'#f59e0b',font:{size:10},callback:v=>v+'mo'},grid:{display:false},title:{display:true,text:'PBP (months)',color:'#f59e0b',font:{size:10}}}
+    }
+  }
+});
+
+// ── Core recalc ───────────────────────────────────────────────
+function recalc() {
+  const rate  = parseFloat(document.getElementById('rate').value)||0;
+  const ftbs  = parseFloat(document.getElementById('ftbs').value)||0;
+  const ltv   = parseFloat(document.getElementById('ltv').value)||0;
+  const p60   = parseInt(document.getElementById('prev60').value)||0;
+  const p120  = parseInt(document.getElementById('prev120').value)||0;
+  const p121  = parseInt(document.getElementById('prev121').value)||0;
+  const tgt   = parseFloat(document.getElementById('targetPbp').value)||18;
+  const views = parseInt(document.getElementById('views').value)||0;
+
+  // Gross rate = net / (1 - commission%)
+  const commPctVal = parseFloat(document.getElementById('commPctInput').value);
+  const hasPct = !isNaN(commPctVal) && commPctVal > 0 && commPctVal < 100;
+  const grossRate = (hasPct && rate > 0) ? rate / (1 - commPctVal/100) : rate;
+
+  // CPM display (uses gross — what the brand actually pays)
+  const cpmDisplay = document.getElementById('cpmDisplay');
+  if (views > 0 && grossRate > 0) {
+    cpmDisplay.style.display = 'block';
+    document.getElementById('cpmCalc').textContent = '$'+(grossRate/views*1000).toFixed(2)+' CPM';
+  } else { cpmDisplay.style.display = 'none'; }
+
+  // Commission panel update
+  if (hasPct && rate > 0) {
+    const fee = grossRate - rate;
+    document.getElementById('commNet').textContent   = fmt(rate);
+    document.getElementById('commFee').textContent   = fmt(fee);
+    document.getElementById('commGross').textContent = fmt(grossRate);
+  } else {
+    document.getElementById('commNet').textContent   = rate > 0 ? fmt(rate) : '—';
+    document.getElementById('commFee').textContent   = '—';
+    document.getElementById('commGross').textContent = grossRate > 0 ? fmt(grossRate) : '—';
+  }
+
+  const m = calcModel(grossRate,ftbs,ltv,p60,p120,p121);
+
+  // Lower PBP = faster payback = better (green)
+  const pbpColor  = m.pbp < 20 ? 'good' : m.pbp < 40 ? 'warn' : 'bad';
+  const roasColor = m.roas >= 1.5 ? 'good' : m.roas >= 0.9 ? 'warn' : 'bad';
+  const cacColor  = m.cac <= 25 ? 'good' : m.cac <= 60 ? 'warn' : 'bad';
+
+  document.getElementById('pbp').textContent  = isFinite(m.pbp)?m.pbp.toFixed(1):'—';
+  document.getElementById('pbp').className    = `metric-value ${pbpColor}`;
+  document.getElementById('roas').textContent = isFinite(m.roas)?m.roas.toFixed(2)+'x':'—';
+  document.getElementById('roas').className   = `metric-value ${roasColor}`;
+  document.getElementById('cac').textContent  = isFinite(m.cac)?fmt(m.cac):'—';
+  document.getElementById('cac').className    = `metric-value ${cacColor}`;
+  document.getElementById('projFtbs').textContent = Math.round(m.proj180).toLocaleString();
+  document.getElementById('adjFtbs').textContent  = Math.round(m.adj).toLocaleString();
+  document.getElementById('projVal').textContent  = fmt(m.projVal);
+
+  // Breakeven rates
+  // PBP = (CAC / LTV) * 12, CAC = ((proj180*1.05*15)+rate) / (proj180*1.5)
+  // Solve for rate: rate = (target_pbp * ltv / 12) * proj180*1.5 - proj180*1.05*15
+  const grossLtv = m.proj180 * ltv;
+  const beRate1x = grossLtv;                              // ROAS=1 → rate=grossLtv
+  const beRate12 = m.proj180 > 0 ? (20 * ltv / 12) * m.proj180 * 1.5 - m.proj180 * 1.05 * 15 : 0;
+  const maxRateForTarget = m.proj180 > 0 && tgt > 0 ? (tgt * ltv / 12) * m.proj180 * 1.5 - m.proj180 * 1.05 * 15 : 0;
+
+  document.getElementById('beRate').textContent         = fmtFull(beRate1x);
+  document.getElementById('beRate12').textContent       = fmtFull(beRate12);
+  document.getElementById('beRateTarget').textContent   = fmtFull(maxRateForTarget);
+
+  // Verdict — lower PBP is better
+  const verd = document.getElementById('verdict');
+  const vt   = document.getElementById('verdictText');
+  if (m.pbp < 20 && m.roas >= 1.0) {
+    verd.className = 'verdict green';
+    vt.textContent = `Strong — ${m.pbp.toFixed(1)}-month PBP, ${m.roas.toFixed(2)}x ROAS, $${Math.round(m.cac)} CAC.`;
+  } else if (m.pbp < 40) {
+    verd.className = 'verdict yellow';
+    vt.textContent = `Marginal — ${m.pbp.toFixed(1)}-month PBP. To hit ${tgt}-month target, max rate is ${fmtFull(maxRateForTarget)}.`;
+  } else {
+    verd.className = 'verdict red';
+    const needed = ltv > 0 ? Math.ceil(rate / ltv) : 0;
+    vt.textContent = `Slow payback — ${isFinite(m.pbp)?m.pbp.toFixed(1)+'mo':'∞'} PBP. Needs ${needed.toLocaleString()} FTBs to break even; projecting ${Math.round(m.adj).toLocaleString()}. Max rate for ${tgt}mo: ${fmtFull(maxRateForTarget)}.`;
+  }
+
+  // Sensitivity chart
+  updateSensChart(ftbs, ltv, rate, p60, p120, p121, tgt);
+}
+
+function updateSensChart(ftbs, ltv, currentRate, p60, p120, p121, tgtPbp) {
+  const sat = Math.max(0.7, 1 - p60*0.1 - p120*0.05 - p121*0.01);
+  const proj180Fixed = ftbs * sat;
+  const grossLtvFixed = proj180Fixed * ltv;
+  // Rate range: 10% to 250% of current rate, or absolute range
+  const baseRate = currentRate > 0 ? currentRate : 20000;
+  const minRate = Math.max(500, Math.round(baseRate * 0.1 / 500) * 500);
+  const maxRate = Math.round(baseRate * 2.5 / 500) * 500;
+  const steps = 40;
+  const step = (maxRate - minRate) / steps;
+
+  const labels = [], roasData = [], pbpData = [], breakEvenLine = [];
+  for (let i = 0; i <= steps; i++) {
+    const r = Math.round(minRate + step * i);
+    labels.push(r);
+    const roas = r > 0 ? grossLtvFixed / r : 0;
+    // PBP = (CAC / LTV) * 12 — matches sheet formula
+    const projCostR = (proj180Fixed * 1.05 * 15) + r;
+    const cacR = proj180Fixed > 0 ? projCostR / (proj180Fixed * 1.5) : 0;
+    const pbp  = ltv > 0 ? (cacR / ltv) * 12 : 999;
+    roasData.push(+roas.toFixed(3));
+    pbpData.push(+Math.min(pbp, 120).toFixed(1));
+    breakEvenLine.push(1.0);
+  }
+
+  sensChart.data.labels = labels;
+  sensChart.data.datasets[0].data = roasData;
+  sensChart.data.datasets[1].data = pbpData;
+  sensChart.data.datasets[2].data = breakEvenLine;
+
+  // Current rate annotation as a point
+  const nearestIdx = Math.round((currentRate - minRate) / step);
+  const clampedIdx = Math.max(0, Math.min(steps, nearestIdx));
+  sensChart.data.datasets[3] = {
+    label:'Current rate',
+    data: labels.map((l,i) => i===clampedIdx ? roasData[i] : null),
+    backgroundColor:'#f8fafc',
+    pointRadius: labels.map((l,i) => i===clampedIdx ? 6 : 0),
+    pointHoverRadius: 8,
+    showLine:false,
+    yAxisID:'roas',
+  };
+
+  sensChart.update('none');
+}
+
+// ── Wire inputs ───────────────────────────────────────────────
+['rate','ftbs','ltv','views','prev60','prev120','prev121','targetPbp'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', recalc);
+});
+
+recalc();
+</script>
+</body>
+</html>
